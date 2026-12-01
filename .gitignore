@@ -1,0 +1,20 @@
+# dependencies (any folder)
+node_modules/
+
+# env files (keep the example)
+.env*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# editors
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+
+# logs
+*.log
