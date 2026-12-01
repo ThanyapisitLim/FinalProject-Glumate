@@ -1,0 +1,325 @@
+"use client";
+
+import Link from "next/link";
+import { Fragment, use, useEffect, type ReactNode } from "react";
+import { browser } from "react-dom";
+import { CheckIcon, DropIcon, PlusIcon, SyringeIcon } from "@/components/icons";
+import { primaryButtonClass } from "@/components/ui";
+import { findReading, markSeen, type ChatMessage } from "@/lib/db";
+import {
+  cx,
+  formatDayLabel,
+  formatTime,
+  startOfDay,
+  toIsoDate,
+} from "@/lib/format";
+import {
+  MEALS,
+  MEAL_LABEL,
+  TEST_TYPE_LABEL,
+  type Meal,
+  type TestType,
+} from "@/lib/glucose";
+import {
+  dueAt,
+  scheduledTestType,
+  slotState,
+  type SlotState,
+} from "@/lib/schedule";
+import { useNow } from "@/lib/use-now";
+import { useRequirePatient } from "@/lib/use-require-patient";
+import { useDb } from "@/lib/use-storage";
+
+const DOCTOR = { name: "พญ.ศิริพร", initials: "พญ." };
+const WIDTH = "mx-auto w-full max-w-[720px]";
+
+type Reminder = {
+  kind: "reminder";
+  id: string;
+  at: string;
+  date: string;
+  meal: Meal;
+  testType: TestType;
+  steps: { meal: Meal; state: SlotState }[];
+};
+type TimelineItem = ChatMessage | Reminder;
+
+export function ChatView() {
+  use(browser("Messages are kept on this device."));
+  useRequirePatient();
+  const db = useDb();
+  const now = new Date(useNow(30_000));
+
+  // Live "time to check" card for today's slot that is due or forgotten.
+  const today = toIsoDate(now);
+  const type = scheduledTestType(today, db.scheduleStart);
+  const steps = MEALS.map((meal) => ({
+    meal,
+    state: slotState({
+      date: today,
+      meal,
+      testType: type,
+      scheduledType: type,
+      reading: findReading(db, today, meal, type),
+      now,
+    }),
+  }));
+  const current = steps.find(
+    (s) => s.state.kind === "missed" || s.state.kind === "due",
+  );
+
+  const items: TimelineItem[] = [...db.messages];
+  if (current) {
+    items.push({
+      kind: "reminder",
+      id: `reminder-${today}-${current.meal}`,
+      at: dueAt(today, current.meal, type).toISOString(),
+      date: today,
+      meal: current.meal,
+      testType: type,
+      steps,
+    });
+  }
+  items.sort((a, b) => (a.at < b.at ? -1 : 1));
+  // Show a date pill before the first item of each day.
+  const rows = items.map((item, i) => ({
+    item,
+    dayPill:
+      i === 0 ||
+      toIsoDate(new Date(items[i - 1].at)) !== toIsoDate(new Date(item.at))
+        ? formatDayLabel(startOfDay(new Date(item.at)), now)
+        : null,
+  }));
+
+  useEffect(() => {
+    markSeen("chat");
+  }, []);
+
+  // Keep the newest message in view when the list grows.
+  useEffect(() => {
+    window.scrollTo({ top: document.documentElement.scrollHeight });
+  }, [items.length]);
+
+  return (
+    <>
+      <header className="sticky top-0 z-10 border-b land:static border-divider bg-surface px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-3 md:px-8 md:pt-[calc(22px+env(safe-area-inset-top))] md:pb-4">
+        <div className={cx(WIDTH, "flex items-center gap-3")}>
+          <DoctorAvatar size="lg" />
+          <div>
+            <h1 className="text-[19px] font-bold text-ink md:text-[21px]">
+              {DOCTOR.name}
+            </h1>
+            <p className="text-[14px] text-muted">ตอบในเวลาทำการ</p>
+          </div>
+        </div>
+      </header>
+
+      <ol
+        className={cx(WIDTH, "space-y-4 px-3 pt-4 pb-24 md:px-8 md:pt-6")}
+        aria-label="บทสนทนา"
+      >
+        {rows.map(({ item, dayPill }) => (
+          <Fragment key={item.id}>
+            {dayPill ? (
+              <li className="flex justify-center pt-1">
+                <span className="rounded-full bg-tint-3 px-4 py-1 text-[14px] text-muted">
+                  {dayPill}
+                </span>
+              </li>
+            ) : null}
+            <li>{renderItem(item)}</li>
+          </Fragment>
+        ))}
+      </ol>
+
+      <Link
+        href="/chat/new"
+        aria-label="เขียนข้อความถึงคุณหมอ"
+        className="fixed bottom-[calc(94px+env(safe-area-inset-bottom))] left-1/2 z-20 grid size-16 -translate-x-1/2 place-items-center rounded-full bg-primary text-on-primary shadow-[0_8px_24px_rgba(184,69,111,0.35)] transition hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-accent/40 focus-visible:outline-none md:bottom-[calc(112px+env(safe-area-inset-bottom))] lg:bottom-8 lg:left-[calc(50%+124px)] land:bottom-4 land:left-[calc(50%+42px)] land:size-14"
+      >
+        <PlusIcon size={30} strokeWidth={2.2} />
+      </Link>
+    </>
+  );
+}
+
+function renderItem(item: TimelineItem) {
+  const time = formatTime(new Date(item.at));
+
+  if ("kind" in item && item.kind === "reminder") {
+    return (
+      <SystemRow icon={<DropIcon size={18} />} time={time}>
+        <p className="text-[14px] font-bold text-accent">ถึงเวลาตรวจน้ำตาล</p>
+        <Stepper steps={item.steps} current={item.meal} />
+        <p className="mt-4 text-[18px] font-bold text-ink">
+          {TEST_TYPE_LABEL[item.testType]} มื้อ{MEAL_LABEL[item.meal]}
+        </p>
+        <Link
+          href={`/record?date=${item.date}&meal=${item.meal}&type=${item.testType}`}
+          className={cx(primaryButtonClass, "mt-3 h-12 text-[16px]")}
+        >
+          บันทึกค่า
+        </Link>
+      </SystemRow>
+    );
+  }
+
+  if (item.sender === "system") {
+    return (
+      <SystemRow icon={<SyringeIcon size={18} />} time={time}>
+        <p className="text-[14px] font-bold text-accent">ปรับยา</p>
+        <p className="mt-2 text-[18px] font-bold text-ink">{item.title}</p>
+        <p className="mt-1 text-[28px] leading-tight font-bold text-accent">
+          {item.dose} ยูนิต
+        </p>
+        <Link
+          href={`/meds/${item.prescriptionId}`}
+          className={cx(primaryButtonClass, "mt-4 h-12 text-[16px]")}
+        >
+          ดูรายละเอียด
+        </Link>
+      </SystemRow>
+    );
+  }
+
+  if (item.sender === "doctor") {
+    return (
+      <div className="flex items-end gap-2 pr-2 min-[360px]:pr-6">
+        <DoctorAvatar />
+        <div className="max-w-[78%] min-w-0 rounded-[20px] rounded-bl-md bg-surface px-4 py-3 text-[16px] text-body shadow-card md:max-w-[70%]">
+          {item.body}
+        </div>
+        <time className="shrink-0 pb-1 text-[12px] text-muted">{time}</time>
+      </div>
+    );
+  }
+
+  const photoCount = item.photos.length || item.photoCount || 0;
+  return (
+    <div className="flex items-end justify-end gap-2 pl-2 min-[360px]:pl-6">
+      <time className="shrink-0 pb-1 text-[12px] text-muted">{time}</time>
+      <div className="max-w-[82%] min-w-0 rounded-[20px] rounded-br-md bg-primary-surface px-4 py-3 md:max-w-[70%]">
+        {item.subject ? (
+          <p className="text-[16px] font-bold text-ink">{item.subject}</p>
+        ) : null}
+        {item.body ? (
+          <p className="mt-1 text-[15px] whitespace-pre-line text-body">
+            {item.body}
+          </p>
+        ) : null}
+        {item.photos.length ? (
+          <ul className="mt-2.5 grid grid-cols-2 gap-1.5">
+            {item.photos.map((src, i) => (
+              <li
+                key={i}
+                className="aspect-square overflow-hidden rounded-[12px] bg-white/50"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
+                <img
+                  src={src}
+                  alt={`รูปที่ ${i + 1}`}
+                  className="size-full object-cover"
+                />
+              </li>
+            ))}
+          </ul>
+        ) : photoCount ? (
+          <p className="mt-2.5">
+            <span className="inline-block rounded-[10px] bg-white/55 px-3 py-1.5 text-[14px] text-body">
+              รูป {photoCount}
+            </span>
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function SystemRow({
+  icon,
+  time,
+  children,
+}: {
+  icon: ReactNode;
+  time: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-end gap-2 pr-2 min-[360px]:pr-6">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-tint-3 text-accent">
+        {icon}
+      </span>
+      <div className="w-full max-w-[300px] min-w-0 rounded-[22px] bg-surface p-4 shadow-card md:max-w-[340px] md:p-5">
+        {children}
+      </div>
+      <time className="shrink-0 pb-1 text-[12px] text-muted">{time}</time>
+    </div>
+  );
+}
+
+function DoctorAvatar({ size = "sm" }: { size?: "sm" | "lg" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        "grid shrink-0 place-items-center rounded-full bg-low-bg font-bold text-low",
+        size === "lg" ? "size-11 text-[15px]" : "size-8 text-[12px]",
+      )}
+    >
+      {DOCTOR.initials}
+    </span>
+  );
+}
+
+function Stepper({
+  steps,
+  current,
+}: {
+  steps: { meal: Meal; state: SlotState }[];
+  current: Meal;
+}) {
+  return (
+    <ol className="mt-4 flex items-start">
+      {steps.map((s, i) => {
+        const done = s.state.kind === "reading";
+        const isCurrent = s.meal === current;
+        return (
+          <li
+            key={s.meal}
+            className={cx("flex items-start", i < steps.length - 1 && "flex-1")}
+          >
+            <div className="flex w-14 flex-col items-center gap-1">
+              <span
+                className={cx(
+                  "grid size-9 place-items-center rounded-full text-[15px] font-bold",
+                  done && "bg-[#12A150] text-white",
+                  !done && isCurrent && "border-2 border-accent text-accent",
+                  !done && !isCurrent && "border-2 border-line text-muted",
+                )}
+              >
+                {done ? <CheckIcon size={18} strokeWidth={3} /> : i + 1}
+              </span>
+              <span
+                className={cx(
+                  "text-[13px]",
+                  isCurrent ? "font-bold text-accent" : "text-muted",
+                )}
+              >
+                {MEAL_LABEL[s.meal]}
+              </span>
+            </div>
+            {i < steps.length - 1 ? (
+              <span
+                aria-hidden="true"
+                className={cx(
+                  "mt-[17px] h-0 flex-1 border-t-2 border-dashed",
+                  done ? "border-accent" : "border-line",
+                )}
+              />
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

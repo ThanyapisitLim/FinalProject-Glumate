@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // standalone = bundle เฉพาะไฟล์ที่ต้องใช้ ไว้ทำ Docker image ขนาดเล็ก (Vercel ไม่สนค่านี้)
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,

@@ -1,26 +1,70 @@
 @import "tailwindcss";
 
+/*
+ * Phones held sideways (wide but short): the floating tab bar and sticky bars would cover
+ * half the screen, so they switch to a compact side rail / scroll with the page.
+ */
+@custom-variant land (@media (min-width: 640px) and (max-height: 500px));
+
+/* Glumate design tokens — see glumate-handoff.md §2 */
+@theme {
+  /* md starts at iPad mini portrait (744px) instead of 768px */
+  --breakpoint-md: 46.5rem;
+
+  --font-sans: var(--font-plex-thai), ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand / neutrals */
+  --color-bg: #fff8fa;
+  --color-surface: #ffffff;
+  --color-ink: #2a1f2d;
+  --color-body: #4a3d4d;
+  --color-muted: #6b5a6e;
+  --color-line: #e8d3dc;
+  --color-divider: #f3e3ea;
+  --color-tint-1: #fff0f5;
+  --color-tint-2: #fbeaf1;
+  --color-tint-3: #fde8f0;
+  --color-primary-surface: #fad4e1;
+  --color-primary: #f7a8c2;
+  --color-primary-hover: #f48fb1;
+  --color-on-primary: #3d1a2b;
+  --color-accent: #b8456f;
+  --color-accent-hover: #8e2f55;
+  --color-logo: #f48fb1;
+
+  /* Glucose status — never swap these for pink tones */
+  --color-ok-bg: #ddf7ea;
+  --color-ok: #0b7a4b;
+  --color-high-bg: #ffe3c2;
+  --color-high: #9a4300;
+  --color-low-bg: #dcebff;
+  --color-low: #1d5bb8;
+  --color-missed: #e0242f;
+  --color-missed-bg: #ffe8ea;
+  --color-pending-line: #d9bfcb;
+
+  /* Test-type group colours */
+  --color-pre-bg: #efe7ff;
+  --color-pre: #6a3fb5;
+  --color-pp1-bg: #e3f0ff;
+  --color-pp1: #1d5bb8;
+  --color-pp2-bg: #ffebdd;
+  --color-pp2: #9a4300;
+
+  /* Medication notice */
+  --color-notice-bg: #fff6d6;
+  --color-notice: #8a5a00;
+
+  --shadow-card: 0 4px 16px rgba(120, 40, 80, 0.06);
+  --shadow-nav: 0 6px 24px rgba(120, 40, 80, 0.12);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-ink);
 }

@@ -1,0 +1,168 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Suspense } from "react";
+import { cx } from "@/lib/format";
+import {
+  ChartIcon,
+  ChatIcon,
+  GridIcon,
+  HomeIcon,
+  SyringeIcon,
+  UserIcon,
+} from "./icons";
+import { Logo } from "./logo";
+
+// "บันทึกน้ำตาล" sits in the middle: it's used most and is easiest to reach with a thumb.
+// `short` is used on very narrow phones (< 360px, e.g. a folded Galaxy Fold).
+const TABS = [
+  { href: "/home", label: "หน้าหลัก", short: "หน้าหลัก", Icon: HomeIcon },
+  { href: "/graph", label: "กราฟ", short: "กราฟ", Icon: ChartIcon },
+  { href: "/logbook", label: "บันทึกน้ำตาล", short: "บันทึก", Icon: GridIcon },
+  { href: "/meds", label: "ยา", short: "ยา", Icon: SyringeIcon },
+  { href: "/chat", label: "คุยกับหมอ", short: "แชท", Icon: ChatIcon },
+] as const;
+
+type IsActive = (href: string) => boolean;
+
+/**
+ * Phones and iPad portrait: floating tab bar.
+ * iPad landscape and desktop: left sidebar.
+ * Phones held sideways: compact left rail (a bottom bar would cover too much of a short screen).
+ */
+export function AppNav() {
+  // On dynamic routes (e.g. /meds/[id]) the pathname is only known at request time,
+  // so the prerendered shell shows the nav with no tab highlighted.
+  return (
+    <Suspense fallback={<Navs isActive={() => false} />}>
+      <NavsForPath />
+    </Suspense>
+  );
+}
+
+function NavsForPath() {
+  const pathname = usePathname();
+  return (
+    <Navs
+      isActive={(href) => pathname === href || pathname.startsWith(`${href}/`)}
+    />
+  );
+}
+
+function Navs({ isActive }: { isActive: IsActive }) {
+  return (
+    <>
+      <BottomNav isActive={isActive} />
+      <SideNav isActive={isActive} />
+    </>
+  );
+}
+
+function TabLabel({ label, short }: { label: string; short: string }) {
+  if (label === short) return <>{label}</>;
+  return (
+    <>
+      <span className="max-[359px]:hidden">{label}</span>
+      <span className="min-[360px]:hidden">{short}</span>
+    </>
+  );
+}
+
+function BottomNav({ isActive }: { isActive: IsActive }) {
+  return (
+    <nav
+      aria-label="เมนูหลัก"
+      className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[430px] px-4 pb-[calc(14px+env(safe-area-inset-bottom))] max-[359px]:px-2 md:max-w-[600px] md:pb-[calc(20px+env(safe-area-inset-bottom))] lg:hidden land:hidden"
+    >
+      <ul className="grid h-16 grid-cols-5 rounded-[22px] bg-surface shadow-nav md:h-[72px] md:rounded-[24px]">
+        {TABS.map(({ href, label, short, Icon }) => {
+          const active = isActive(href);
+          return (
+            <li key={href} className="relative min-w-0">
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                aria-label={label}
+                className="flex h-full flex-col items-center justify-end gap-1 rounded-[18px] pb-2 text-[11px] leading-tight text-muted focus-visible:ring-[3px] focus-visible:ring-accent/30 focus-visible:outline-none md:pb-2.5 md:text-[13px]"
+              >
+                {active ? (
+                  <>
+                    {/* raised bubble */}
+                    <span className="absolute -top-[22px] left-1/2 grid size-[70px] -translate-x-1/2 place-items-center rounded-full bg-surface shadow-[0_-6px_14px_-8px_rgba(120,40,80,0.18)] max-[359px]:size-[62px]">
+                      <span className="grid size-[50px] place-items-center rounded-full bg-primary text-on-primary max-[359px]:size-[44px]">
+                        <Icon size={24} strokeWidth={2} />
+                      </span>
+                    </span>
+                    <span className="relative font-bold whitespace-nowrap text-accent-hover">
+                      <TabLabel label={label} short={short} />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Icon size={22} />
+                    <span className="whitespace-nowrap">
+                      <TabLabel label={label} short={short} />
+                    </span>
+                  </>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function SideNav({ isActive }: { isActive: IsActive }) {
+  // Full sidebar (lg) or icon rail with small labels (land).
+  const item =
+    "flex items-center rounded-2xl transition focus-visible:ring-[3px] focus-visible:ring-accent/30 focus-visible:outline-none lg:h-12 lg:gap-3 lg:px-4 lg:text-[16px] land:flex-col land:justify-center land:gap-0.5 land:px-1 land:py-1.5 land:text-[11px] land:leading-tight";
+
+  return (
+    <nav
+      aria-label="เมนูหลัก"
+      className="fixed inset-y-0 left-0 z-20 hidden flex-col overflow-y-auto border-r border-divider bg-surface lg:flex lg:w-[248px] lg:px-4 lg:pt-[calc(28px+env(safe-area-inset-top))] lg:pb-[calc(20px+env(safe-area-inset-bottom))] land:flex land:w-[calc(84px+env(safe-area-inset-left))] land:py-2 land:pr-1.5 land:pl-[calc(6px+env(safe-area-inset-left))]"
+    >
+      <div className="flex items-center gap-3 px-2 land:hidden">
+        <Logo size={40} />
+        <span className="text-[20px] font-bold text-ink">Glumate</span>
+      </div>
+
+      <ul className="space-y-1.5 lg:mt-8 land:space-y-1">
+        {TABS.map(({ href, label, Icon }) => {
+          const active = isActive(href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cx(
+                  item,
+                  active
+                    ? "bg-primary font-bold text-on-primary"
+                    : "text-muted hover:bg-tint-1 hover:text-ink",
+                )}
+              >
+                <Icon size={22} strokeWidth={active ? 2 : 1.8} />
+                <span className="text-center">{label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+
+      <Link
+        href="/register"
+        className={cx(
+          item,
+          "mt-auto text-muted hover:bg-tint-1 hover:text-ink",
+        )}
+      >
+        <UserIcon size={22} />
+        <span className="text-center">ข้อมูลผู้ป่วย</span>
+      </Link>
+    </nav>
+  );
+}

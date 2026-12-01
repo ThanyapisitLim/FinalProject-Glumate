@@ -1,0 +1,175 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { use, useRef, useState } from "react";
+import { browser } from "react-dom";
+import { CloseIcon, PlusIcon, SendIcon } from "@/components/icons";
+import { PageHeader } from "@/components/page-header";
+import {
+  Label,
+  TextInput,
+  inputClass,
+  primaryButtonClass,
+} from "@/components/ui";
+import { sendPatientMessage } from "@/lib/db";
+import { cx } from "@/lib/format";
+import { fileToThumbnail } from "@/lib/image";
+import { useRequirePatient } from "@/lib/use-require-patient";
+
+/** Photos from the library only — no camera, no glucose attachment (handoff §5 page 10). */
+const MAX_PHOTOS = 4;
+const WIDTH = "max-w-[640px]";
+
+export function NewMessageForm() {
+  use(browser("Drafts and photos stay on this device."));
+  useRequirePatient();
+
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [subject, setSubject] = useState("");
+  const [body, setBody] = useState("");
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const canSend = (subject.trim() || body.trim()) && !busy;
+
+  async function addPhotos(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    try {
+      const room = MAX_PHOTOS - photos.length;
+      const thumbs = await Promise.all(
+        [...files].slice(0, room).map((f) => fileToThumbnail(f)),
+      );
+      setPhotos((p) => [...p, ...thumbs].slice(0, MAX_PHOTOS));
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!canSend) return;
+    // TODO: POST to the backend.
+    sendPatientMessage({ subject: subject.trim(), body: body.trim(), photos });
+    // This screen stays mounted between visits — clear the draft so the next message starts empty.
+    setSubject("");
+    setBody("");
+    setPhotos([]);
+    router.replace("/chat");
+  }
+
+  const emptySlots = Math.max(0, MAX_PHOTOS - photos.length - 1);
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
+      <PageHeader title="ข้อความใหม่" backHref="/chat" width={WIDTH} />
+
+      <div className="px-4 md:px-8">
+        <div
+          className={cx("mx-auto w-full space-y-6 pt-5 pb-6 md:pt-7", WIDTH)}
+        >
+          <div>
+            <Label htmlFor="subject">หัวเรื่อง</Label>
+            <TextInput
+              id="subject"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="เช่น ค่าก่อนอาหารเช้ายังเกิน 95"
+              className="h-[52px]"
+            />
+          </div>
+          <div>
+            <Label htmlFor="body">ข้อความ</Label>
+            <textarea
+              id="body"
+              rows={4}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="อยากถามคุณหมอเรื่องอะไรคะ"
+              className={cx(inputClass, "h-auto resize-none py-3")}
+            />
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-baseline justify-between">
+              <p className="text-[14px] font-semibold text-ink">แนบรูป</p>
+              <p className="text-[14px] text-muted" aria-live="polite">
+                {photos.length}/{MAX_PHOTOS}
+              </p>
+            </div>
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {photos.map((src, i) => (
+                <li
+                  key={i}
+                  className="relative aspect-square overflow-hidden rounded-[20px] bg-tint-2"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- local data URL preview */}
+                  <img
+                    src={src}
+                    alt={`รูปที่ ${i + 1}`}
+                    className="size-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhotos((p) => p.filter((_, j) => j !== i))
+                    }
+                    aria-label={`ลบรูปที่ ${i + 1}`}
+                    className="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-[#6B4A5A]/85 text-white transition hover:bg-[#6B4A5A]"
+                  >
+                    <CloseIcon size={16} strokeWidth={2.4} />
+                  </button>
+                </li>
+              ))}
+              {photos.length < MAX_PHOTOS ? (
+                <li>
+                  <label
+                    className={cx(
+                      "flex aspect-square cursor-pointer flex-col items-center justify-center gap-3 rounded-[20px] border-2 border-dashed border-primary bg-tint-1/70 text-center transition hover:bg-tint-1 focus-within:ring-[3px] focus-within:ring-accent/30",
+                      busy && "pointer-events-none opacity-60",
+                    )}
+                  >
+                    <span className="grid size-11 place-items-center rounded-full bg-primary text-on-primary">
+                      <PlusIcon size={24} strokeWidth={2.2} />
+                    </span>
+                    <span className="px-2 text-[15px] font-bold text-accent">
+                      {busy ? "กำลังเตรียมรูป…" : "เลือกรูปจากคลัง"}
+                    </span>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="sr-only"
+                      onChange={(e) => addPhotos(e.target.files)}
+                    />
+                  </label>
+                </li>
+              ) : null}
+              {Array.from({ length: emptySlots }, (_, i) => (
+                <li
+                  key={`empty-${i}`}
+                  aria-hidden="true"
+                  className="aspect-square rounded-[20px] border-[1.5px] border-dashed border-line"
+                />
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div className="sticky bottom-0 mt-auto land:static bg-surface/95 px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] backdrop-blur md:px-8">
+        <button
+          type="submit"
+          disabled={!canSend}
+          className={cx(primaryButtonClass, "mx-auto", WIDTH)}
+        >
+          <SendIcon size={22} />
+          ส่ง
+        </button>
+      </div>
+    </form>
+  );
+}
