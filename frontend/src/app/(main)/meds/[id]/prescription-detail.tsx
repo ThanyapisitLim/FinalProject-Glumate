@@ -6,16 +6,14 @@ import { browser } from "react-dom";
 import { ChevronLeftIcon } from "@/components/icons";
 import { CONTENT_WIDTH } from "@/components/ui";
 import { cx, formatDateYear } from "@/lib/format";
-import { getPrescriptions } from "@/lib/prescriptions";
-import { useNow } from "@/lib/use-now";
+import { usePrescriptions } from "@/lib/prescriptions";
 import { useRequirePatient } from "@/lib/use-require-patient";
 
 export function PrescriptionDetail({ params }: { params: Promise<{ id: string }> }) {
-  use(browser("Prescriptions are shown relative to this device's date."));
+  use(browser("Prescriptions are loaded in the browser and kept in memory."));
   useRequirePatient();
   const { id } = use(params);
-  const now = new Date(useNow(60_000));
-  const rx = getPrescriptions(now).find((p) => p.id === id);
+  const rx = usePrescriptions().find((p) => p.id === id);
 
   if (!rx) {
     return (
@@ -48,8 +46,8 @@ export function PrescriptionDetail({ params }: { params: Promise<{ id: string }>
 
       <div className={cx(CONTENT_WIDTH, "relative -mt-[44px] space-y-4 px-4 md:-mt-[56px] md:space-y-5 md:px-8")}>
         <ul className="grid gap-4 md:gap-5 lg:grid-cols-2">
-          {rx.items.map((item) => (
-            <li key={item.insulin} className="rounded-[22px] bg-surface p-5 shadow-card md:rounded-[24px] md:p-6">
+          {rx.items.map((item, i) => (
+            <li key={i} className="rounded-[22px] bg-surface p-5 shadow-card md:rounded-[24px] md:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="text-[19px] font-bold text-ink md:text-[20px]">{item.insulin}</h2>
@@ -62,7 +60,7 @@ export function PrescriptionDetail({ params }: { params: Promise<{ id: string }>
               </div>
               <dl className="mt-4 divide-y divide-divider">
                 <Row label="เวลาที่ต้องฉีด" value={item.injectTime} />
-                <Row label="ตำแหน่งฉีด" value={item.injectSite} />
+                <Row label="ตำแหน่งฉีด" value={item.injectSite || "–"} />
               </dl>
             </li>
           ))}

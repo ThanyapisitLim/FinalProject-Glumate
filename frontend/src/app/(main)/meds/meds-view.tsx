@@ -7,16 +7,14 @@ import { ChevronRightIcon, SyringeIcon } from "@/components/icons";
 import { CONTENT_WIDTH } from "@/components/ui";
 import { markSeen } from "@/lib/db";
 import { cx, formatDateYear } from "@/lib/format";
-import { getPrescriptions } from "@/lib/prescriptions";
-import { useNow } from "@/lib/use-now";
+import { usePrescriptions } from "@/lib/prescriptions";
 import { useRequirePatient } from "@/lib/use-require-patient";
 
 export function MedsView() {
-  use(browser("Prescriptions are shown relative to this device's date."));
+  use(browser("Prescriptions are loaded in the browser and kept in memory."));
   useRequirePatient();
-  const now = new Date(useNow(60_000));
   // Newest first, no comparison with the previous order and no "injected" tracking (handoff §5 page 8).
-  const prescriptions = getPrescriptions(now);
+  const prescriptions = usePrescriptions();
 
   useEffect(() => {
     markSeen("meds");
@@ -32,6 +30,12 @@ export function MedsView() {
       <h1 className="px-1 text-[26px] font-bold text-ink md:text-[30px]">
         ยาจากคุณหมอ
       </h1>
+
+      {prescriptions.length === 0 ? (
+        <p className="mt-5 rounded-[22px] bg-surface px-5 py-10 text-center text-[16px] text-muted shadow-card">
+          ยังไม่มีคำสั่งยา
+        </p>
+      ) : null}
 
       <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-6 md:gap-5 lg:grid-cols-2 lg:items-start">
         {prescriptions.map((rx) => (
@@ -50,9 +54,9 @@ export function MedsView() {
                 <ChevronRightIcon size={22} className="shrink-0 text-muted" />
               </div>
               <ul className="mt-3 space-y-2">
-                {rx.items.map((item) => (
+                {rx.items.map((item, i) => (
                   <li
-                    key={item.insulin}
+                    key={i}
                     className="flex items-center gap-3 rounded-[16px] bg-tint-1/70 px-3 py-3 md:gap-4 md:px-4"
                   >
                     <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint-3 text-accent">

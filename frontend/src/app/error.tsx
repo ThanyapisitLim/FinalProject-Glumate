@@ -4,6 +4,7 @@ import { primaryButtonClass } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { resetAccountLoad } from "@/lib/auth";
 import { resetLogbookLoad } from "@/lib/logbook";
+import { resetPrescriptionsLoad } from "@/lib/prescriptions";
 
 /** Mostly seen when the session can't be loaded because the backend is unreachable. */
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
@@ -17,6 +18,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
         onClick={() => {
           resetAccountLoad();
           resetLogbookLoad();
+          resetPrescriptionsLoad();
           retry();
         }}
         className={primaryButtonClass}

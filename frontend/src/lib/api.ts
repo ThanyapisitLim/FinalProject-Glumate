@@ -4,6 +4,7 @@
  */
 import { addDays, daysBetween, fromIsoDate, toIsoDate } from "./format";
 import type { Meal, TestType, Threshold } from "./glucose";
+import type { PrescriptionItem } from "./prescriptions";
 import type { Comorbidity, DiabetesType, Patient, TreatmentPlan } from "./patient";
 
 /** Dates are "YYYY-MM-DD". */
@@ -92,6 +93,20 @@ export const putReadingPhoto = async (id: string, dataUrl: string) =>
   request<ApiReading>("PUT", `/readings/${id}/photo`, await (await fetch(dataUrl)).blob());
 export const deleteReadingPhoto = (id: string) =>
   request<ApiReading>("DELETE", `/readings/${id}/photo`);
+
+/** Newest first. Dates are "YYYY-MM-DD", `createdAt` is an ISO timestamp. */
+export const getPrescriptions = () =>
+  request<
+    {
+      id: string;
+      doctor: string;
+      prescribedAt: string;
+      effectiveFrom: string;
+      createdAt: string;
+      items: PrescriptionItem[];
+      note: string;
+    }[]
+  >("GET", "/prescriptions");
 
 export const errorMessage = (e: unknown) =>
   e instanceof ApiError ? e.message : "ระบบขัดข้อง กรุณาลองใหม่";

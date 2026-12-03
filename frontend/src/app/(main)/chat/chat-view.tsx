@@ -27,6 +27,7 @@ import {
   type SlotState,
 } from "@/lib/schedule";
 import { useLogbook } from "@/lib/logbook";
+import { usePrescriptions } from "@/lib/prescriptions";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { useDb } from "@/lib/use-storage";
@@ -49,6 +50,7 @@ export function ChatView() {
   use(browser("Messages are kept on this device."));
   useRequirePatient();
   const book = useLogbook();
+  const prescriptions = usePrescriptions();
   const db = useDb();
   const now = new Date(useNow(30_000));
 
@@ -62,7 +64,10 @@ export function ChatView() {
     (s) => s.state.kind === "missed" || s.state.kind === "due",
   );
 
-  const items: TimelineItem[] = [...db.messages];
+  // Chat is still demo data: hide its "ปรับยา" card when that order isn't one of this patient's.
+  const items: TimelineItem[] = db.messages.filter(
+    (m) => m.sender !== "system" || prescriptions.some((rx) => rx.id === m.prescriptionId),
+  );
   if (type && current) {
     items.push({
       kind: "reminder",

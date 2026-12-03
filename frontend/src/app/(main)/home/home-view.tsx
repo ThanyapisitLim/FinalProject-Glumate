@@ -29,7 +29,7 @@ import {
   type TestType,
 } from "@/lib/glucose";
 import { useLogbook } from "@/lib/logbook";
-import { getPrescriptions } from "@/lib/prescriptions";
+import { usePrescriptions } from "@/lib/prescriptions";
 import {
   dueTime,
   planStart,
@@ -54,6 +54,7 @@ export function HomeView() {
 
   const { patient } = useRequirePatient();
   const book = useLogbook();
+  const prescriptions = usePrescriptions();
   const db = useDb();
   const now = new Date(useNow(30_000));
 
@@ -88,7 +89,7 @@ export function HomeView() {
   }
 
   const lastDoctorMsg = db.messages.findLast((m) => m.sender === "doctor");
-  const latestRx = getPrescriptions(now)[0];
+  const latestRx = prescriptions[0];
   const notifications: NotifItem[] = [];
   if (lastDoctorMsg) {
     notifications.push({
@@ -109,7 +110,7 @@ export function HomeView() {
       title: "คำสั่งยาใหม่จากคุณหมอ",
       subtitle: formatShortDate(latestRx.prescribedAt),
       href: `/meds/${latestRx.id}`,
-      unread: !db.seen.meds || new Date(db.seen.meds) < latestRx.prescribedAt,
+      unread: !db.seen.meds || new Date(db.seen.meds) < latestRx.createdAt,
     });
   }
   for (const m of missed.slice(0, MISSED_MAX_ROWS)) {
