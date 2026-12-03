@@ -2,6 +2,7 @@ import { raw, Router } from "express";
 import { logout, requestOtp, verifyOtp } from "../controller/auth.js";
 import { deletePhoto, getLogbook, getPhoto, putPhoto, putReading, removeReading } from "../controller/logbook.js";
 import { getMe, putMe } from "../controller/me.js";
+import { getPrescriptions } from "../controller/prescriptions.js";
 import { requirePatient } from "../middleware/require-patient.js";
 
 export const api = Router();
@@ -18,6 +19,9 @@ api.post("/auth/logout", logout);
 
 api.get("/me", requirePatient, getMe);
 api.put("/me", requirePatient, putMe);
+
+// อ่านอย่างเดียว: การสั่งยาจะมาจาก dashboard แพทย์ ซึ่งต้องมี login แพทย์ก่อน
+api.get("/prescriptions", requirePatient, getPrescriptions);
 
 api.get("/logbook", requirePatient, getLogbook);
 api.put("/readings", requirePatient, putReading);
