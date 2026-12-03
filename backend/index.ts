@@ -14,7 +14,7 @@ app.get("/health", async (_req, res) => {
   }
 });
 
-const port = Number(process.env.PORT) || 4000;
+const port = Number(process.env.PORT) || 8000;
 app.listen(port, (err) => {
   if (err) throw err;
   console.log(`backend listening on :${port}`);
