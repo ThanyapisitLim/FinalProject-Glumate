@@ -3,6 +3,7 @@
  * session cookie is same-origin and never readable from JavaScript.
  */
 import { addDays, daysBetween, fromIsoDate, toIsoDate } from "./format";
+import type { Meal, TestType, Threshold } from "./glucose";
 import type { Comorbidity, DiabetesType, Patient, TreatmentPlan } from "./patient";
 
 /** Dates are "YYYY-MM-DD". */
@@ -43,8 +44,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // A Blob sets its own Content-Type.
+      headers: body === undefined || body instanceof Blob ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่");
@@ -62,6 +64,34 @@ export const logout = () => request<null>("POST", "/auth/logout");
 export const getMe = () => request<Profile>("GET", "/me");
 export const saveMe = (input: ProfileInput) =>
   request<Profile>("PUT", "/me", { ...input, consent: true });
+
+export type ApiReading = {
+  id: string;
+  date: string;
+  meal: Meal;
+  testType: TestType;
+  time: string;
+  value: number;
+  food: string;
+  note: string;
+  /** changes whenever the photo does; null = no photo */
+  photoId: string | null;
+};
+
+export const getLogbook = () =>
+  request<{
+    registeredAt: string | null;
+    plans: { effectiveFrom: string; rotation: TestType[] }[];
+    thresholds: Record<TestType, Threshold>;
+    readings: ApiReading[];
+  }>("GET", "/logbook");
+export const putReading = (input: Omit<ApiReading, "id" | "photoId">) =>
+  request<ApiReading>("PUT", "/readings", input);
+export const deleteReading = (id: string) => request<null>("DELETE", `/readings/${id}`);
+export const putReadingPhoto = async (id: string, dataUrl: string) =>
+  request<ApiReading>("PUT", `/readings/${id}/photo`, await (await fetch(dataUrl)).blob());
+export const deleteReadingPhoto = (id: string) =>
+  request<ApiReading>("DELETE", `/readings/${id}/photo`);
 
 export const errorMessage = (e: unknown) =>
   e instanceof ApiError ? e.message : "ระบบขัดข้อง กรุณาลองใหม่";

@@ -1,32 +1,30 @@
 /**
  * Test schedule + slot status rules (handoff §6).
- * One test type per day, three meals, rotating pre → 1h → 2h.
- * TODO: the rotation and meal times should come from the doctor-defined TestSchedule.
+ * One test type per day, three meals, rotating as the patient's test plan says (pre → 1h → 2h by default,
+ * from the day after diagnosis).
+ * TODO: meal times should be configurable per patient.
  */
-import type { Reading } from "./db";
 import { daysBetween, fromIsoDate } from "./format";
-import {
-  DEFAULT_THRESHOLDS,
-  glucoseStatus,
-  type GlucoseStatus,
-  type Meal,
-  type TestType,
-} from "./glucose";
+import { glucoseStatus, type GlucoseStatus, type Meal, type TestType } from "./glucose";
+import { findReading, type Logbook, type Reading } from "./logbook";
 
 export const MEAL_TIMES: Record<Meal, string> = { breakfast: "07:00", lunch: "12:00", dinner: "17:30" };
 
 /** Minutes after the meal at which each test type is due. */
 export const TEST_OFFSET_MIN: Record<TestType, number> = { pre: 0, pp1h: 60, pp2h: 120 };
 
-const ROTATION: TestType[] = ["pre", "pp1h", "pp2h"];
-
 /** A slot turns into "ลืมกรอก" this long after its due time. */
 export const MISSED_AFTER_MS = 60 * 60 * 1000;
 
-/** Which test type is scheduled on `date` ("YYYY-MM-DD"). */
-export function scheduledTestType(date: string, scheduleStart: string): TestType {
-  const n = daysBetween(fromIsoDate(scheduleStart), fromIsoDate(date));
-  return ROTATION[((n % 3) + 3) % 3];
+/** First day of the patient's first plan, or null when there is none. */
+export const planStart = (book: Logbook) => book.plans[0]?.effectiveFrom ?? null;
+
+/** Which test type is scheduled on `date` ("YYYY-MM-DD"); null before the plan starts. */
+export function scheduledTestType(date: string, book: Logbook): TestType | null {
+  const plan = book.plans.findLast((p) => p.effectiveFrom <= date);
+  if (!plan) return null;
+  const n = daysBetween(fromIsoDate(plan.effectiveFrom), fromIsoDate(date));
+  return plan.rotation[n % plan.rotation.length];
 }
 
 /** "HH:mm" when a given meal/test is due. */
@@ -50,28 +48,25 @@ export type SlotState =
   | { kind: "due"; time: string }
   /** scheduled, not yet due */
   | { kind: "pending"; time: string }
+  /** scheduled and past, but from before the patient registered: can be filled in, never "missed" */
+  | { kind: "open" }
   /** not part of that day's plan */
   | { kind: "none" };
 
-export function slotState(args: {
-  date: string;
-  meal: Meal;
-  testType: TestType;
-  scheduledType: TestType;
-  reading: Reading | undefined;
-  now: Date;
-}): SlotState {
-  const { date, meal, testType, scheduledType, reading, now } = args;
+export function slotState(
+  book: Logbook,
+  { date, meal, testType, now }: { date: string; meal: Meal; testType: TestType; now: Date },
+): SlotState {
+  const reading = findReading(book, date, meal, testType);
   if (reading) {
-    return {
-      kind: "reading",
-      reading,
-      status: glucoseStatus(reading.value, DEFAULT_THRESHOLDS[testType]),
-    };
+    return { kind: "reading", reading, status: glucoseStatus(reading.value, book.thresholds[testType]) };
   }
-  if (testType !== scheduledType) return { kind: "none" };
+  if (testType !== scheduledTestType(date, book)) return { kind: "none" };
   const due = dueAt(date, meal, testType).getTime();
-  if (now.getTime() >= due + MISSED_AFTER_MS) return { kind: "missed" };
+  if (now.getTime() >= due + MISSED_AFTER_MS) {
+    const beforeRegistered = book.registeredAt !== null && due < new Date(book.registeredAt).getTime();
+    return { kind: beforeRegistered ? "open" : "missed" };
+  }
   if (now.getTime() >= due) return { kind: "due", time: dueTime(meal, testType) };
   return { kind: "pending", time: dueTime(meal, testType) };
 }

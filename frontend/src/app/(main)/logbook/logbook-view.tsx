@@ -5,28 +5,29 @@ import { use, useEffect, useState } from "react";
 import { browser } from "react-dom";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
-import { findReading } from "@/lib/db";
 import {
   addDays,
   cx,
+  daysBetween,
   formatDateRange,
   formatMonthShort,
+  fromIsoDate,
   toIsoDate,
 } from "@/lib/format";
 import {
-  DEFAULT_THRESHOLDS,
   MEALS,
   MEAL_LABEL,
   TEST_TYPE_LABEL,
   type TestType,
+  type Threshold,
 } from "@/lib/glucose";
-import { scheduledTestType, slotState, type SlotState } from "@/lib/schedule";
+import { useLogbook } from "@/lib/logbook";
+import { planStart, slotState, type SlotState } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
-import { useDb } from "@/lib/use-storage";
 
-/** Days per page — the patient's paper logbook covers about two weeks per sheet. */
-const PAGE_DAYS = 16;
+/** Days per page, counted from the first day of the test plan: 5 full rotations. */
+const PAGE_DAYS = 15;
 const WIDTH = "max-w-[760px]";
 
 /** Column headings copied from the paper logbook the patients already use. */
@@ -44,8 +45,7 @@ const GROUPS: { type: TestType; lines: string[]; head: string }[] = [
   },
 ];
 
-function rangeText(type: TestType) {
-  const t = DEFAULT_THRESHOLDS[type];
+function rangeText(t: Threshold) {
   return t.maxInclusive
     ? `(${t.min}–${t.max} มก./ดล.)`
     : `(น้อยกว่า ${t.max} มก./ดล.)`;
@@ -58,26 +58,34 @@ const dateLabel = (d: Date) => `${d.getDate()} ${formatMonthShort(d)}`;
 const RULE = "border-b border-r border-line";
 
 export function LogbookView() {
-  use(browser("Readings are kept on this device."));
+  use(browser("Readings are loaded in the browser and kept in memory."));
   useRequirePatient();
-  const db = useDb();
+  const book = useLogbook();
   const now = new Date(useNow(60_000));
-  const [page, setPage] = useState(0); // 0 = the page ending today
+  const [chosenPage, setPage] = useState<number | null>(null); // null = the page with today
 
-  const end = addDays(now, -page * PAGE_DAYS);
-  const start = addDays(end, -(PAGE_DAYS - 1));
   const todayIso = toIsoDate(now);
+  // Page 0 starts on the plan's first day (the day after diagnosis), like the paper logbook.
+  const dayOne = fromIsoDate(planStart(book) ?? todayIso);
+  const currentPage = Math.max(0, Math.floor(daysBetween(dayOne, now) / PAGE_DAYS));
+  const page = chosenPage ?? currentPage;
+  const start = addDays(dayOne, page * PAGE_DAYS);
+  const end = addDays(start, PAGE_DAYS - 1);
   // Oldest at the top, newest at the bottom — same as writing in the paper logbook.
   const rows = Array.from({ length: PAGE_DAYS }, (_, i) => addDays(start, i));
-  const hasOlder = toIsoDate(start) > db.scheduleStart;
+  // Back to the plan's first day, or the oldest reading if it is earlier.
+  const firstDay = [planStart(book), ...book.readings.map((r) => r.date)]
+    .filter((d) => d !== null)
+    .reduce((a, b) => (a < b ? a : b), todayIso);
+  const hasOlder = toIsoDate(start) > firstDay;
 
-  // Today is the last row: bring it into view when opening the current page.
+  // Bring today into view when opening the current page.
   useEffect(() => {
-    if (page === 0)
+    if (page === currentPage)
       document
         .getElementById("logbook-today")
         ?.scrollIntoView({ block: "nearest" });
-  }, [page]);
+  }, [page, currentPage]);
 
   return (
     <>
@@ -85,7 +93,7 @@ export function LogbookView() {
         <div className="mt-4 flex h-12 items-center justify-between rounded-2xl bg-tint-3 px-1 md:h-14">
           <button
             type="button"
-            onClick={() => setPage((p) => p + 1)}
+            onClick={() => setPage(page - 1)}
             disabled={!hasOlder}
             aria-label="ช่วงก่อนหน้า"
             className="grid size-11 place-items-center rounded-xl text-ink transition hover:bg-white/60 disabled:text-muted/40 disabled:hover:bg-transparent"
@@ -100,8 +108,8 @@ export function LogbookView() {
           </span>
           <button
             type="button"
-            onClick={() => setPage((p) => p - 1)}
-            disabled={page === 0}
+            onClick={() => setPage(page + 1 === currentPage ? null : page + 1)}
+            disabled={page >= currentPage}
             aria-label="ช่วงถัดไป"
             className="grid size-11 place-items-center rounded-xl text-ink transition hover:bg-white/60 disabled:text-muted/40 disabled:hover:bg-transparent"
           >
@@ -157,7 +165,7 @@ export function LogbookView() {
                       </span>
                     ))}
                     <span className="block font-normal">
-                      {rangeText(g.type)}
+                      {rangeText(book.thresholds[g.type])}
                     </span>
                   </th>
                 ))}
@@ -185,8 +193,6 @@ export function LogbookView() {
               {rows.map((day, ri) => {
                 const date = toIsoDate(day);
                 const isToday = date === todayIso;
-                const beforePlan = date < db.scheduleStart;
-                const scheduled = scheduledTestType(date, db.scheduleStart);
                 const last = ri === rows.length - 1;
                 return (
                   <tr
@@ -217,16 +223,7 @@ export function LogbookView() {
                     </th>
                     {GROUPS.flatMap((g, gi) =>
                       MEALS.map((meal, mi) => {
-                        const state: SlotState = beforePlan
-                          ? { kind: "none" }
-                          : slotState({
-                              date,
-                              meal,
-                              testType: g.type,
-                              scheduledType: scheduled,
-                              reading: findReading(db, date, meal, g.type),
-                              now,
-                            });
+                        const state = slotState(book, { date, meal, testType: g.type, now });
                         return (
                           <td
                             key={`${g.type}-${meal}`}
@@ -241,6 +238,7 @@ export function LogbookView() {
                           >
                             <Cell
                               state={state}
+                              future={date > todayIso}
                               href={`/record?date=${date}&meal=${meal}&type=${g.type}`}
                               label={`${dateLabel(day)} ${TEST_TYPE_LABEL[g.type]} มื้อ${MEAL_LABEL[meal]}`}
                             />
@@ -302,10 +300,12 @@ const CELL_STATUS = {
 
 function Cell({
   state,
+  future,
   href,
   label,
 }: {
   state: SlotState;
+  future: boolean;
   href: string;
   label: string;
 }) {
@@ -345,6 +345,28 @@ function Cell({
       >
         !
       </Link>
+    );
+  }
+  if (state.kind === "open") {
+    return (
+      <Link
+        href={href}
+        aria-label={`${label} ยังไม่ได้กรอก`}
+        className={cx(base, "border-[1.5px] border-dashed border-pending-line bg-surface text-[16px] text-muted")}
+      >
+        +
+      </Link>
+    );
+  }
+  // Not tappable: a value can't be recorded ahead of time.
+  if (future) {
+    return (
+      <span
+        className={cx(base, "pointer-events-none text-[12px] text-muted/70 md:text-[13px]")}
+      >
+        <span className="sr-only">{label} ตรวจเวลา </span>
+        {state.time}
+      </span>
     );
   }
   return (

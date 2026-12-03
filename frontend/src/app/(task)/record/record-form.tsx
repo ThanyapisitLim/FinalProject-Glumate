@@ -3,15 +3,17 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useRef, useState } from "react";
 import { browser } from "react-dom";
-import { CameraIcon, CloseIcon } from "@/components/icons";
+import { CameraIcon, CloseIcon, TrashIcon } from "@/components/icons";
 import {
+  FormError,
   Label,
   Segmented,
   TextInput,
   inputClass,
   primaryButtonClass,
 } from "@/components/ui";
-import { findReading, saveReading, type Db, type Reading } from "@/lib/db";
+import { errorMessage } from "@/lib/api";
+import { useAccount } from "@/lib/auth";
 import {
   cx,
   daysBetween,
@@ -25,7 +27,6 @@ import {
   toIsoDate,
 } from "@/lib/format";
 import {
-  DEFAULT_THRESHOLDS,
   MEALS,
   MEAL_LABEL,
   TEST_TYPE_LABEL,
@@ -35,9 +36,9 @@ import {
   type TestType,
 } from "@/lib/glucose";
 import { fileToThumbnail } from "@/lib/image";
+import { PhotoError, findReading, removeReading, saveReading, useLogbook, type Logbook } from "@/lib/logbook";
 import { dueTime, scheduledTestType } from "@/lib/schedule";
 import { useRequirePatient } from "@/lib/use-require-patient";
-import { useDb } from "@/lib/use-storage";
 
 const TEST_TYPES: TestType[] = ["pre", "pp1h", "pp2h"];
 const TEST_SHORT: Record<TestType, string> = {
@@ -45,7 +46,6 @@ const TEST_SHORT: Record<TestType, string> = {
   pp1h: "หลัง 1 ชม.",
   pp2h: "หลัง 2 ชม.",
 };
-const MAX_FOOD_PHOTOS = 3;
 const MIN_VALUE = 20;
 const MAX_VALUE = 600;
 
@@ -53,24 +53,25 @@ type Fields = {
   time: string;
   value: string;
   food: string;
-  foodPhotos: string[];
+  /** data URL when newly taken, otherwise the saved photo */
+  photo: string | null;
   note: string;
 };
 
 function fieldsFor(
-  db: Db,
+  book: Logbook,
   date: string,
   meal: Meal,
   testType: TestType,
   isToday: boolean,
 ): Fields {
-  const r: Reading | undefined = findReading(db, date, meal, testType);
+  const r = findReading(book, date, meal, testType);
   if (r) {
     return {
       time: r.time,
       value: String(r.value),
       food: r.food,
-      foodPhotos: r.foodPhotos,
+      photo: r.photo,
       note: r.note,
     };
   }
@@ -78,13 +79,13 @@ function fieldsFor(
     time: isToday ? hhmmNow() : dueTime(meal, testType),
     value: "",
     food: "",
-    foodPhotos: [],
+    photo: null,
     note: "",
   };
 }
 
 export function RecordForm() {
-  use(browser("Readings are kept on this device."));
+  use(browser("Readings are loaded in the browser and kept in memory."));
   const params = useSearchParams();
   // A different slot in the URL starts a fresh form (screens are kept mounted between visits).
   return <RecordFormBody key={params.toString()} />;
@@ -95,7 +96,8 @@ function RecordFormBody() {
 
   const router = useRouter();
   const params = useSearchParams();
-  const db = useDb();
+  const demo = useAccount()?.demo;
+  const book = useLogbook();
   const [now] = useState(() => new Date());
 
   // The date is fixed for this screen (handoff §5 page 6). Never allow a future date.
@@ -112,16 +114,18 @@ function RecordFormBody() {
   const [testType, setTestType] = useState<TestType>(() =>
     qType && TEST_TYPES.includes(qType)
       ? qType
-      : scheduledTestType(date, db.scheduleStart),
+      : (scheduledTestType(date, book) ?? "pre"),
   );
   const [fields, setFields] = useState(() =>
-    fieldsFor(db, date, meal, testType, isToday),
+    fieldsFor(book, date, meal, testType, isToday),
   );
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const existing = findReading(db, date, meal, testType);
-  const threshold = DEFAULT_THRESHOLDS[testType];
+  const existing = findReading(book, date, meal, testType);
+  const threshold = book.thresholds[testType];
   const value = Number(fields.value);
   const valid =
     fields.value !== "" &&
@@ -138,7 +142,8 @@ function RecordFormBody() {
   function selectSlot(nextMeal: Meal, nextType: TestType) {
     setMeal(nextMeal);
     setTestType(nextType);
-    setFields(fieldsFor(db, date, nextMeal, nextType, isToday));
+    setFields(fieldsFor(book, date, nextMeal, nextType, isToday));
+    setError("");
   }
 
   const set = <K extends keyof Fields>(key: K, v: Fields[K]) =>
@@ -149,35 +154,63 @@ function RecordFormBody() {
     else router.replace("/logbook");
   }
 
-  async function addPhotos(files: FileList | null) {
+  async function addPhoto(files: FileList | null) {
     if (!files?.length) return;
     setBusy(true);
+    setError("");
     try {
-      const room = MAX_FOOD_PHOTOS - fields.foodPhotos.length;
-      const thumbs = await Promise.all(
-        [...files].slice(0, room).map((f) => fileToThumbnail(f)),
-      );
-      setFields((f) => ({ ...f, foodPhotos: [...f.foodPhotos, ...thumbs] }));
+      set("photo", await fileToThumbnail(files[0]));
+    } catch {
+      setError("เปิดรูปนี้ไม่ได้ กรุณาลองรูปอื่น");
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!valid) return;
-    saveReading({
-      date,
-      meal,
-      testType,
-      time: fields.time,
-      value,
-      food: fields.food.trim(),
-      foodPhotos: fields.foodPhotos,
-      note: fields.note.trim(),
-    });
-    close();
+    if (!valid || busy || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      const saved = await saveReading(
+        {
+          date,
+          meal,
+          testType,
+          time: fields.time,
+          value,
+          food: fields.food.trim(),
+          photo: fields.photo,
+          note: fields.note.trim(),
+        },
+        demo,
+      );
+      // This screen stays mounted: keep the stored photo, so saving again doesn't upload it twice.
+      set("photo", saved.photo);
+      close();
+    } catch (err) {
+      setError(err instanceof PhotoError ? err.message : errorMessage(err));
+    }
+    setSaving(false);
+  }
+
+  async function handleDelete() {
+    if (!existing || busy || saving) return;
+    const slot = `${formatShortDate(day)} มื้อ${MEAL_LABEL[meal]} ${TEST_TYPE_LABEL[testType]}`;
+    if (!window.confirm(`ลบค่า ${existing.value} (${slot})? ลบแล้วกู้คืนไม่ได้`)) return;
+    setSaving(true);
+    setError("");
+    try {
+      await removeReading(existing.id, demo);
+      // This screen stays mounted: show an empty slot next time.
+      setFields(fieldsFor({ ...book, readings: [] }, date, meal, testType, isToday));
+      close();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+    setSaving(false);
   }
 
   return (
@@ -320,37 +353,20 @@ function RecordFormBody() {
               onChange={(e) => set("food", e.target.value)}
               className={cx(inputClass, "h-auto resize-none py-3")}
             />
-            {fields.foodPhotos.length ? (
-              <ul className="mt-3 grid grid-cols-3 gap-2.5">
-                {fields.foodPhotos.map((src, i) => (
-                  <li
-                    key={i}
-                    className="relative aspect-square overflow-hidden rounded-[14px] bg-tint-2"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- local data URL preview */}
-                    <img
-                      src={src}
-                      alt={`รูปอาหาร ${i + 1}`}
-                      className="size-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        set(
-                          "foodPhotos",
-                          fields.foodPhotos.filter((_, j) => j !== i),
-                        )
-                      }
-                      aria-label={`ลบรูปอาหาร ${i + 1}`}
-                      className="absolute top-1.5 right-1.5 grid size-8 place-items-center rounded-full bg-[#6B4A5A]/85 text-white"
-                    >
-                      <CloseIcon size={16} strokeWidth={2.4} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {fields.foodPhotos.length < MAX_FOOD_PHOTOS ? (
+            {fields.photo ? (
+              <div className="relative mt-3 aspect-square w-1/2 overflow-hidden rounded-[14px] bg-tint-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- private photo, must not go through the image cache */}
+                <img src={fields.photo} alt="รูปอาหาร" className="size-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => set("photo", null)}
+                  aria-label="ลบรูปอาหาร"
+                  className="absolute top-1.5 right-1.5 grid size-11 place-items-center rounded-full bg-[#6B4A5A]/85 text-white"
+                >
+                  <CloseIcon size={18} strokeWidth={2.4} />
+                </button>
+              </div>
+            ) : (
               <label
                 className={cx(
                   "mt-3 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-dashed border-primary bg-tint-1/60 text-[15px] font-semibold text-accent transition hover:bg-tint-1",
@@ -365,10 +381,10 @@ function RecordFormBody() {
                   accept="image/*"
                   capture="environment"
                   className="sr-only"
-                  onChange={(e) => addPhotos(e.target.files)}
+                  onChange={(e) => addPhoto(e.target.files)}
                 />
               </label>
-            ) : null}
+            )}
           </div>
 
           <div>
@@ -386,20 +402,32 @@ function RecordFormBody() {
       </div>
 
       <div className="sticky bottom-0 mt-auto land:static border-t border-divider bg-surface/95 px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] backdrop-blur md:px-8">
-        <button
-          type="submit"
-          disabled={!valid || busy}
-          className={cx(
-            primaryButtonClass,
-            "mx-auto h-[62px] max-w-[640px] flex-col gap-0",
-          )}
-        >
-          <span>{existing ? "บันทึกการแก้ไข" : "บันทึก"}</span>
-          <span className="text-[13px] font-normal">
-            {formatShortDate(day)} · มื้อ{MEAL_LABEL[meal]} ·{" "}
-            {TEST_TYPE_LABEL[testType]}
-          </span>
-        </button>
+        <FormError message={error} />
+        <div className="mx-auto flex max-w-[640px] gap-3">
+          {existing ? (
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={busy || saving}
+              aria-label="ลบค่านี้"
+              title="ลบค่านี้"
+              className="grid h-[62px] w-14 shrink-0 place-items-center rounded-[14px] border-[1.5px] border-missed text-missed transition hover:bg-missed-bg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-missed/30"
+            >
+              <TrashIcon size={22} />
+            </button>
+          ) : null}
+          <button
+            type="submit"
+            disabled={!valid || busy || saving}
+            className={cx(primaryButtonClass, "h-[62px] min-w-0 flex-1 flex-col gap-0")}
+          >
+            <span>{saving ? "รอสักครู่…" : existing ? "บันทึกการแก้ไข" : "บันทึก"}</span>
+            <span className="text-[13px] font-normal">
+              {formatShortDate(day)} · มื้อ{MEAL_LABEL[meal]} ·{" "}
+              {TEST_TYPE_LABEL[testType]}
+            </span>
+          </button>
+        </div>
       </div>
     </form>
   );

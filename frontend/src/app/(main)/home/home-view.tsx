@@ -11,13 +11,13 @@ import {
   UserIcon,
 } from "@/components/icons";
 import { CONTENT_WIDTH, primaryButtonClass } from "@/components/ui";
-import { findReading } from "@/lib/db";
 import {
   addDays,
   cx,
   formatDayLabel,
   formatRelative,
   formatShortDate,
+  fromIsoDate,
   toIsoDate,
 } from "@/lib/format";
 import {
@@ -26,10 +26,13 @@ import {
   TEST_TYPE_LABEL,
   type GlucoseStatus,
   type Meal,
+  type TestType,
 } from "@/lib/glucose";
+import { useLogbook } from "@/lib/logbook";
 import { getPrescriptions } from "@/lib/prescriptions";
 import {
   dueTime,
+  planStart,
   scheduledTestType,
   slotState,
   type SlotState,
@@ -50,47 +53,36 @@ export function HomeView() {
   );
 
   const { patient } = useRequirePatient();
+  const book = useLogbook();
   const db = useDb();
   const now = new Date(useNow(30_000));
 
   const today = toIsoDate(now);
-  const testType = scheduledTestType(today, db.scheduleStart);
-  const slots = MEALS.map((meal) => ({
-    meal,
-    state: slotState({
-      date: today,
-      meal,
-      testType,
-      scheduledType: testType,
-      reading: findReading(db, today, meal, testType),
-      now,
-    }),
-  }));
+  // null until the plan starts (the day after diagnosis)
+  const testType = scheduledTestType(today, book);
+  const start = planStart(book);
+  const slots = testType
+    ? MEALS.map((meal) => ({ meal, state: slotState(book, { date: today, meal, testType, now }) }))
+    : [];
   // Next meal to log: anything forgotten first, then what's due now, then the next upcoming one.
   const next =
     slots.find((s) => s.state.kind === "missed") ??
     slots.find((s) => s.state.kind === "due") ??
-    slots.find((s) => s.state.kind === "pending");
+    slots.find((s) => s.state.kind === "pending") ??
+    slots.find((s) => s.state.kind === "open");
 
   // Forgotten entries, newest first: today's latest meal first, then earlier days.
-  const missed: { date: string; meal: Meal; testType: typeof testType }[] = [];
+  const missed: { date: string; meal: Meal; testType: TestType }[] = [];
   for (
     let back = 0;
     back <= MISSED_LOOKBACK_DAYS && missed.length < MISSED_MAX_ROWS;
     back++
   ) {
     const date = toIsoDate(addDays(now, -back));
-    if (date < db.scheduleStart) break;
-    const type = scheduledTestType(date, db.scheduleStart);
+    const type = scheduledTestType(date, book);
+    if (!type) break;
     for (const meal of [...MEALS].reverse()) {
-      const state = slotState({
-        date,
-        meal,
-        testType: type,
-        scheduledType: type,
-        reading: findReading(db, date, meal, type),
-        now,
-      });
+      const state = slotState(book, { date, meal, testType: type, now });
       if (state.kind === "missed") missed.push({ date, meal, testType: type });
     }
   }
@@ -170,7 +162,7 @@ export function HomeView() {
             id="today-title"
             className="text-[17px] font-bold text-ink md:text-[20px]"
           >
-            วันนี้ · {TEST_TYPE_LABEL[testType]}
+            วันนี้{testType ? ` · ${TEST_TYPE_LABEL[testType]}` : ""}
           </h2>
 
           <ul className="mt-4 grid grid-cols-3 gap-2.5 md:mt-5 md:gap-4">
@@ -186,7 +178,11 @@ export function HomeView() {
             ))}
           </ul>
 
-          {next ? (
+          {!testType ? (
+            <p className="mt-4 rounded-[14px] bg-tint-1 px-4 py-5 text-center text-[16px] text-body">
+              {start ? `เริ่มตรวจวันที่ ${formatShortDate(fromIsoDate(start))}` : "ยังไม่มีแผนการตรวจ"}
+            </p>
+          ) : next ? (
             <Link
               href={`/record?date=${today}&meal=${next.meal}&type=${testType}`}
               className={`${primaryButtonClass} mt-4 h-[52px] md:mt-5 md:h-[58px] md:text-[18px]`}
@@ -275,6 +271,17 @@ function SlotTile({ meal, state }: { meal: Meal; state: SlotState }) {
     );
   }
   if (state.kind === "none") return null;
+  if (state.kind === "open") {
+    return (
+      <div
+        className={cx(base, "border-[1.5px] border-dashed border-pending-line bg-surface text-muted")}
+        aria-label={`${label} ยังไม่ได้กรอก`}
+      >
+        <span className="text-[14px] md:text-[16px]">{label}</span>
+        <span className="text-[20px] font-bold md:text-[26px]">+</span>
+      </div>
+    );
+  }
   return (
     <div
       className={cx(

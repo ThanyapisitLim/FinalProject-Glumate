@@ -1,6 +1,6 @@
 /**
- * Browser storage. The signed-in patient is NOT kept here (see auth.ts). Readings and chat still
- * live in localStorage (`demoDb`) until they have an API. Only call these from browser-only components.
+ * Browser storage. The signed-in patient and their readings are NOT kept here (see auth.ts, logbook.ts).
+ * Chat still lives in localStorage (`demoDb`) until it has an API. Only call these from browser-only components.
  */
 import type { Patient } from "./patient";
 
@@ -72,15 +72,27 @@ export const clearPendingLogin = () => {
 
 export const getDemoAccount = () =>
   process.env.NODE_ENV === "production" ? null : read<DemoAccount>(sessionStorage, KEYS.demoAccount);
-export const setDemoAccount = (v: DemoAccount) => write(sessionStorage, KEYS.demoAccount, v);
+export const setDemoAccount = (v: DemoAccount) => {
+  // Don't show a real patient's chat in the demo; a fresh demo store is seeded instead.
+  if (localStorage.getItem(KEYS.demoDbOwner)) {
+    localStorage.removeItem(KEYS.demoDb);
+    localStorage.removeItem(KEYS.demoDbOwner);
+  }
+  write(sessionStorage, KEYS.demoAccount, v);
+};
 export const clearDemoAccount = () => sessionStorage.removeItem(KEYS.demoAccount);
 
-/** Readings left by a different patient on this device are deleted before anything shows them. */
+/**
+ * Chat left by a different patient on this device is deleted before anything shows it, and readings
+ * kept here by earlier versions are removed: they were mixed with demo values.
+ */
 export function claimDemoDb(patientId: string) {
   try {
     const owner = localStorage.getItem(KEYS.demoDbOwner);
     if (owner && owner !== patientId) localStorage.removeItem(KEYS.demoDb);
     localStorage.setItem(KEYS.demoDbOwner, patientId);
+    const db = read<{ readings: unknown[] }>(localStorage, KEYS.demoDb);
+    if (db?.readings?.length) localStorage.setItem(KEYS.demoDb, JSON.stringify({ ...db, readings: [] }));
   } catch {
     // storage blocked — there is nothing to share between patients
   }

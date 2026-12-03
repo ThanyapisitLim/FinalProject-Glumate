@@ -31,6 +31,7 @@ import {
   parseThaiDate,
   toIsoDate,
 } from "@/lib/format";
+import { refreshLogbook } from "@/lib/logbook";
 import {
   COMORBIDITIES,
   DIABETES_TYPES,
@@ -146,6 +147,7 @@ export function RegisterForm() {
         const me = await saveMe(input);
         saved = toPatient(me);
         setProfile(me);
+        refreshLogbook(); // the test plan may follow the diagnosis date
       }
       // This screen stays mounted between visits: show what was actually stored next time.
       const next = initialState(saved, at);
@@ -164,7 +166,7 @@ export function RegisterForm() {
 
   async function handleSignOut() {
     if (submitting) return;
-    if (!window.confirm("ออกจากระบบ? ค่าน้ำตาลและข้อความที่บันทึกในเครื่องนี้จะถูกลบ")) return;
+    if (!window.confirm("ออกจากระบบ? ข้อความแชทที่บันทึกในเครื่องนี้จะถูกลบ")) return;
     setSubmitting(true);
     setError("");
     try {

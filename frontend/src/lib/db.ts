@@ -1,30 +1,16 @@
 /**
- * Demo data store kept in localStorage so every screen works end to end without a backend.
- * Shapes follow the draft models in glumate-handoff.md §7.
- * TODO: replace every function here with API calls once the backend exists.
+ * Demo data store kept in localStorage: chat for everyone (no API yet), and fictional readings for
+ * accounts picked in /dev. Real readings come from the API (logbook.ts) and are never stored here.
  *
  * Seed values for the past 15 days are the paper logbook from the project brief (values only — no patient identity).
  */
 import { addDays, toIsoDate } from "./format";
 import type { Meal, TestType } from "./glucose";
 import { dueTime } from "./schedule";
-import { DEMO_DB_KEY, notifyStorageChange } from "./storage";
+import type { Reading } from "./logbook";
+import { DEMO_DB_KEY, getDemoAccount, notifyStorageChange } from "./storage";
 
-export type Reading = {
-  id: string;
-  /** "YYYY-MM-DD" */
-  date: string;
-  meal: Meal;
-  testType: TestType;
-  /** "HH:mm" */
-  time: string;
-  value: number;
-  food: string;
-  /** downscaled JPEG data URLs */
-  foodPhotos: string[];
-  note: string;
-  createdAt: string;
-};
+type DemoReading = Omit<Reading, "photo"> & { photo?: string | null };
 
 export type ChatMessage =
   | {
@@ -52,7 +38,7 @@ export type Db = {
   version: 2;
   /** first day of the pre → 1h → 2h rotation */
   scheduleStart: string;
-  readings: Reading[];
+  readings: DemoReading[];
   messages: ChatMessage[];
   /** ISO timestamps of when the patient last opened chat / meds (drives unread dots) */
   seen: { chat?: string; meds?: string };
@@ -100,7 +86,7 @@ function seed(now: Date): Db {
     ).toISOString();
   };
 
-  const readings: Reading[] = [];
+  const readings: DemoReading[] = [];
   for (const [daysAgo, testType, ...values] of SEED) {
     const date = toIsoDate(addDays(today, -daysAgo));
     (["breakfast", "lunch", "dinner"] as Meal[]).forEach((meal, i) => {
@@ -115,9 +101,7 @@ function seed(now: Date): Db {
         time,
         value,
         food: SEED_FOOD[meal] ?? "",
-        foodPhotos: [],
         note: "",
-        createdAt: at(daysAgo, time),
       });
     });
   }
@@ -131,16 +115,14 @@ function seed(now: Date): Db {
       time: "07:05",
       value: 88,
       food: "",
-      foodPhotos: [],
       note: "",
-      createdAt: at(0, "07:05"),
     });
   }
 
   return {
     version: 2,
     scheduleStart: toIsoDate(addDays(today, -15)),
-    readings,
+    readings: getDemoAccount() ? readings : [],
     messages: [
       {
         id: uid(),
@@ -199,29 +181,20 @@ export function loadDb(): Db {
   return seeded;
 }
 
-export function findReading(
-  db: Db,
-  date: string,
-  meal: Meal,
-  testType: TestType,
-) {
-  return db.readings.find(
-    (r) => r.date === date && r.meal === meal && r.testType === testType,
-  );
-}
-
-/** Adds a reading, replacing any existing one for the same day + meal + test type. */
-export function saveReading(input: Omit<Reading, "id" | "createdAt">) {
+export function saveDemoReading(input: Omit<Reading, "id">): Reading {
   const db = loadDb();
-  const existing = findReading(db, input.date, input.meal, input.testType);
-  const reading: Reading = {
-    ...input,
-    id: existing?.id ?? uid(),
-    createdAt: existing?.createdAt ?? new Date().toISOString(),
-  };
-  db.readings = [...db.readings.filter((r) => r.id !== reading.id), reading];
+  const same = (r: DemoReading) =>
+    r.date === input.date && r.meal === input.meal && r.testType === input.testType;
+  const reading = { ...input, id: db.readings.find(same)?.id ?? uid() };
+  db.readings = [...db.readings.filter((r) => !same(r)), reading];
   save(db);
   return reading;
+}
+
+export function deleteDemoReading(id: string) {
+  const db = loadDb();
+  db.readings = db.readings.filter((r) => r.id !== id);
+  save(db);
 }
 
 export function sendPatientMessage(input: {

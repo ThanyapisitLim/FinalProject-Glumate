@@ -5,13 +5,13 @@ import { browser } from "react-dom";
 import { PageHeader } from "@/components/page-header";
 import { CONTENT_WIDTH, Segmented } from "@/components/ui";
 import { addDays, cx, formatDateRange, toIsoDate } from "@/lib/format";
-import { DEFAULT_THRESHOLDS, MEALS, glucoseStatus, thresholdLabel, type TestType } from "@/lib/glucose";
+import { MEALS, glucoseStatus, thresholdLabel, type TestType } from "@/lib/glucose";
+import { useLogbook } from "@/lib/logbook";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
-import { useDb } from "@/lib/use-storage";
 import { TrendChart, type TrendPoint } from "./trend-chart";
 
-/** Same window as one logbook page. */
+/** Rolling window ending today (logbook pages are counted from the plan's first day instead). */
 const RANGE_DAYS = 16;
 const TEST_TYPES: { value: TestType; label: string }[] = [
   { value: "pre", label: "ก่อนอาหาร" },
@@ -20,19 +20,19 @@ const TEST_TYPES: { value: TestType; label: string }[] = [
 ];
 
 export function GraphView() {
-  use(browser("Readings are kept on this device."));
+  use(browser("Readings are loaded in the browser and kept in memory."));
   useRequirePatient();
-  const db = useDb();
+  const book = useLogbook();
   const now = new Date(useNow(60_000));
 
   const start = addDays(now, -(RANGE_DAYS - 1));
   const from = toIsoDate(start);
   const to = toIsoDate(now);
-  const inRange = db.readings.filter((r) => r.date >= from && r.date <= to);
+  const inRange = book.readings.filter((r) => r.date >= from && r.date <= to);
 
   const daysRecorded = new Set(inRange.map((r) => r.date)).size;
   const okCount = inRange.filter(
-    (r) => glucoseStatus(r.value, DEFAULT_THRESHOLDS[r.testType]) === "ok",
+    (r) => glucoseStatus(r.value, book.thresholds[r.testType]) === "ok",
   ).length;
   const okPct = inRange.length ? Math.round((okCount / inRange.length) * 100) : null;
 
@@ -40,7 +40,7 @@ export function GraphView() {
   const latest = inRange.toSorted((a, b) => (a.date + a.time < b.date + b.time ? 1 : -1))[0];
   const [testType, setTestType] = useState<TestType>(latest?.testType ?? "pre");
 
-  const threshold = DEFAULT_THRESHOLDS[testType];
+  const threshold = book.thresholds[testType];
   const points: TrendPoint[] = inRange
     .filter((r) => r.testType === testType)
     .toSorted((a, b) =>

@@ -5,7 +5,7 @@ import { Fragment, use, useEffect, type ReactNode } from "react";
 import { browser } from "react-dom";
 import { CheckIcon, DropIcon, PlusIcon, SyringeIcon } from "@/components/icons";
 import { primaryButtonClass } from "@/components/ui";
-import { findReading, markSeen, type ChatMessage } from "@/lib/db";
+import { markSeen, type ChatMessage } from "@/lib/db";
 import {
   cx,
   formatDayLabel,
@@ -26,6 +26,7 @@ import {
   slotState,
   type SlotState,
 } from "@/lib/schedule";
+import { useLogbook } from "@/lib/logbook";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { useDb } from "@/lib/use-storage";
@@ -47,29 +48,22 @@ type TimelineItem = ChatMessage | Reminder;
 export function ChatView() {
   use(browser("Messages are kept on this device."));
   useRequirePatient();
+  const book = useLogbook();
   const db = useDb();
   const now = new Date(useNow(30_000));
 
   // Live "time to check" card for today's slot that is due or forgotten.
   const today = toIsoDate(now);
-  const type = scheduledTestType(today, db.scheduleStart);
-  const steps = MEALS.map((meal) => ({
-    meal,
-    state: slotState({
-      date: today,
-      meal,
-      testType: type,
-      scheduledType: type,
-      reading: findReading(db, today, meal, type),
-      now,
-    }),
-  }));
+  const type = scheduledTestType(today, book);
+  const steps = type
+    ? MEALS.map((meal) => ({ meal, state: slotState(book, { date: today, meal, testType: type, now }) }))
+    : [];
   const current = steps.find(
     (s) => s.state.kind === "missed" || s.state.kind === "due",
   );
 
   const items: TimelineItem[] = [...db.messages];
-  if (current) {
+  if (type && current) {
     items.push({
       kind: "reminder",
       id: `reminder-${today}-${current.meal}`,
