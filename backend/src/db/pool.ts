@@ -1,7 +1,10 @@
-import { Pool } from "pg";
+import { Pool, types } from "pg";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is not set");
+
+// คืนคอลัมน์ date เป็น "YYYY-MM-DD" ตรง ๆ ไม่แปลงเป็น Date เพราะวันจะเลื่อนตาม timezone
+types.setTypeParser(types.builtins.DATE, (value) => value);
 
 export const pool = new Pool({ connectionString });
 

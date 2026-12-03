@@ -1,8 +1,14 @@
+import cookieParser from "cookie-parser";
 import express from "express";
 import { pool } from "./src/db/pool.js";
+import { errorHandler } from "./src/middleware/error-handler.js";
+import { api } from "./src/router/api.js";
 
 const app = express();
 app.use(express.json());
+app.use(cookieParser());
+
+app.use("/api", api);
 
 app.get("/health", async (_req, res) => {
   try {
@@ -13,6 +19,8 @@ app.get("/health", async (_req, res) => {
     res.status(503).json({ status: "error", database: "unavailable" });
   }
 });
+
+app.use(errorHandler);
 
 const port = Number(process.env.PORT) || 8000;
 app.listen(port, (err) => {
