@@ -8,7 +8,7 @@ import { daysBetween, fromIsoDate } from "./format";
 import { glucoseStatus, type GlucoseStatus, type Meal, type TestType } from "./glucose";
 import { findReading, type Logbook, type Reading } from "./logbook";
 
-export const MEAL_TIMES: Record<Meal, string> = { breakfast: "07:00", lunch: "12:00", dinner: "17:30" };
+export const MEAL_TIMES: Record<Meal, string> = { breakfast: "08:00", lunch: "12:00", dinner: "17:00" };
 
 /** Minutes after the meal at which each test type is due. */
 export const TEST_OFFSET_MIN: Record<TestType, number> = { pre: 0, pp1h: 60, pp2h: 120 };

@@ -106,13 +106,13 @@ function seed(now: Date): Db {
     });
   }
   // today's breakfast, once its time has passed
-  if (now.getHours() >= 7) {
+  if (now.getHours() >= 8) {
     readings.push({
       id: uid(),
       date: toIsoDate(today),
       meal: "breakfast",
       testType: "pre",
-      time: "07:05",
+      time: "08:05",
       value: 88,
       food: "",
       note: "",
