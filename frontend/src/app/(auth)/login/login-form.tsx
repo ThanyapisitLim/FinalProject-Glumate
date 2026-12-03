@@ -2,26 +2,35 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Label, TextInput, primaryButtonClass } from "@/components/ui";
+import { FormError, Label, TextInput, primaryButtonClass } from "@/components/ui";
+import { errorMessage, requestOtp } from "@/lib/api";
 import { formatPhone, onlyDigits } from "@/lib/format";
-import { makeOtpRef, setPendingLogin } from "@/lib/storage";
+import { setPendingLogin } from "@/lib/storage";
 
 export function LoginForm() {
   const router = useRouter();
   const [hn, setHn] = useState("");
   const [phone, setPhone] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const phoneDigits = onlyDigits(phone);
   const valid = hn.trim().length > 0 && /^0\d{9}$/.test(phoneDigits);
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!valid) return;
+    if (!valid || submitting) return;
     setSubmitting(true);
-    // TODO: POST HN + phone to the backend to send an OTP SMS; it should return the ref code.
-    setPendingLogin({ hn: hn.trim(), phone: phoneDigits, ref: makeOtpRef(), sentAt: Date.now() });
-    router.push("/otp");
+    setError("");
+    try {
+      const otp = await requestOtp(hn.trim(), phoneDigits);
+      setPendingLogin({ hn: hn.trim(), phone: phoneDigits, ...otp, sentAt: Date.now() });
+      router.push("/otp");
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+    // This screen stays mounted between visits, so always re-enable the button.
+    setSubmitting(false);
   }
 
   return (
@@ -61,6 +70,7 @@ export function LoginForm() {
       </div>
 
       <div className="mt-auto pt-12 md:pt-10">
+        <FormError message={error} />
         <button type="submit" disabled={!valid || submitting} className={primaryButtonClass}>
           ขอรหัส OTP
         </button>

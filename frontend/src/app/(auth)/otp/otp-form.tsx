@@ -1,21 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { redirect, useRouter } from "next/navigation";
+import { redirect } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { ChevronLeftIcon } from "@/components/icons";
-import { primaryButtonClass } from "@/components/ui";
+import { FormError, primaryButtonClass } from "@/components/ui";
+import { errorMessage, requestOtp, verifyOtp } from "@/lib/api";
 import { cx, maskPhone, onlyDigits } from "@/lib/format";
-import {
-  clearPendingLogin,
-  getPatient,
-  getPendingLogin,
-  makeOtpRef,
-  setPendingLogin,
-  setSession,
-} from "@/lib/storage";
+import { clearDemoAccount, clearPendingLogin, setPendingLogin } from "@/lib/storage";
 import { useNow } from "@/lib/use-now";
+import { usePendingLogin } from "@/lib/use-storage";
 
 const OTP_LENGTH = 6;
 const RESEND_AFTER_SECONDS = 60;
@@ -23,9 +18,8 @@ const RESEND_AFTER_SECONDS = 60;
 export function OtpForm() {
   use(browser("The pending login is kept in sessionStorage."));
 
-  const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState(getPendingLogin);
+  const pending = usePendingLogin();
   const [code, setCode] = useState("");
   const [focused, setFocused] = useState(false);
 
@@ -34,9 +28,13 @@ export function OtpForm() {
     inputRef.current?.focus();
   }, []);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const now = useNow(1000);
 
-  if (!pending) redirect("/login");
+  if (!pending) {
+    if (submitting) return null; // verified; the browser is loading the next page
+    redirect("/login");
+  }
 
   // `now` ticks on whole seconds, so clamp to avoid showing 1:01 right after sending.
   const secondsLeft = Math.min(
@@ -44,24 +42,39 @@ export function OtpForm() {
     Math.max(0, Math.ceil((pending.sentAt + RESEND_AFTER_SECONDS * 1000 - now) / 1000)),
   );
 
-  function resend() {
-    // TODO: ask the backend to resend the OTP.
-    const next = { ...pending!, ref: makeOtpRef(), sentAt: Date.now() };
-    setPendingLogin(next);
-    setPending(next);
-    setCode("");
+  async function resend() {
+    if (!pending || submitting) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const otp = await requestOtp(pending.hn, pending.phone);
+      setPendingLogin({ ...pending, ...otp, sentAt: Date.now() });
+      setCode("");
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+    setSubmitting(false);
     inputRef.current?.focus();
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (code.length !== OTP_LENGTH || !pending) return;
+    if (code.length !== OTP_LENGTH || !pending || submitting) return;
     setSubmitting(true);
-    // TODO: verify the code with the backend. For now any 6 digits are accepted.
-    setSession({ hn: pending.hn, phone: pending.phone });
-    clearPendingLogin();
-    const registered = getPatient()?.hn === pending.hn;
-    router.replace(registered ? "/home" : "/register");
+    setError("");
+    try {
+      const me = await verifyOtp(pending.challengeId, code);
+      clearDemoAccount();
+      clearPendingLogin();
+      // Full page load on purpose: screens stay mounted across client navigations, and a form
+      // still holding the previous patient's data could be saved to this one.
+      window.location.replace(me.registeredAt ? "/home" : "/register");
+    } catch (err) {
+      setError(errorMessage(err));
+      setCode("");
+      setSubmitting(false);
+      inputRef.current?.focus();
+    }
   }
 
   const activeIndex = Math.min(code.length, OTP_LENGTH - 1);
@@ -139,6 +152,7 @@ export function OtpForm() {
       </div>
 
       <div className="mt-auto pt-12 md:pt-10">
+        <FormError message={error} />
         <button
           type="submit"
           disabled={code.length !== OTP_LENGTH || submitting}

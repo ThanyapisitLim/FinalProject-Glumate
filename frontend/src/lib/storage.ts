@@ -1,21 +1,32 @@
 /**
- * Temporary client-side persistence so the prototype flow works end to end
- * without a backend. Replace with real API calls (OTP, patient profile, readings)
- * once the backend is ready. Only call these from browser-only components.
+ * Browser storage. The signed-in patient is NOT kept here (see auth.ts). Readings and chat still
+ * live in localStorage (`demoDb`) until they have an API. Only call these from browser-only components.
  */
 import type { Patient } from "./patient";
 
 export const KEYS = {
   pendingLogin: "glumate.pendingLogin",
-  session: "glumate.session",
-  patient: "glumate.patient",
+  /** fictional account picked in /dev (sessionStorage, development only) */
+  demoAccount: "glumate.demoAccount",
   demoDb: "glumate.demoDb",
+  /** patient id (opaque) that `demoDb` belongs to */
+  demoDbOwner: "glumate.demoDbOwner",
 } as const;
+
+// Earlier versions kept the profile, HN and phone in localStorage: remove what they left behind.
+if (typeof window !== "undefined") {
+  try {
+    localStorage.removeItem("glumate.session");
+    localStorage.removeItem("glumate.patient");
+  } catch {
+    // storage blocked — nothing was saved either
+  }
+}
 
 export const DEMO_DB_KEY = KEYS.demoDb;
 
-export type PendingLogin = { hn: string; phone: string; ref: string; sentAt: number };
-export type Session = { hn: string; phone: string };
+export type PendingLogin = { hn: string; phone: string; challengeId: string; ref: string; sentAt: number };
+export type DemoAccount = { hn: string; patient: Patient | null };
 
 function read<T>(store: Storage, key: string): T | null {
   try {
@@ -59,22 +70,29 @@ export const clearPendingLogin = () => {
   notifyStorageChange();
 };
 
-export const getSession = () => read<Session>(localStorage, KEYS.session);
-export const setSession = (v: Session) => write(localStorage, KEYS.session, v);
+export const getDemoAccount = () =>
+  process.env.NODE_ENV === "production" ? null : read<DemoAccount>(sessionStorage, KEYS.demoAccount);
+export const setDemoAccount = (v: DemoAccount) => write(sessionStorage, KEYS.demoAccount, v);
+export const clearDemoAccount = () => sessionStorage.removeItem(KEYS.demoAccount);
 
-export const getPatient = () => read<Patient>(localStorage, KEYS.patient);
-export const setPatient = (v: Patient) => write(localStorage, KEYS.patient, v);
-export const clearPatient = () => {
-  localStorage.removeItem(KEYS.patient);
+/** Readings left by a different patient on this device are deleted before anything shows them. */
+export function claimDemoDb(patientId: string) {
+  try {
+    const owner = localStorage.getItem(KEYS.demoDbOwner);
+    if (owner && owner !== patientId) localStorage.removeItem(KEYS.demoDb);
+    localStorage.setItem(KEYS.demoDbOwner, patientId);
+  } catch {
+    // storage blocked — there is nothing to share between patients
+  }
   notifyStorageChange();
-};
+}
 
-/** Signs out and forgets everything stored on this device. */
-export function clearAll() {
+/** Forgets everything stored on this device. */
+export function clearDevice() {
   sessionStorage.removeItem(KEYS.pendingLogin);
-  localStorage.removeItem(KEYS.session);
-  localStorage.removeItem(KEYS.patient);
+  sessionStorage.removeItem(KEYS.demoAccount);
   localStorage.removeItem(KEYS.demoDb);
+  localStorage.removeItem(KEYS.demoDbOwner);
   notifyStorageChange();
 }
 

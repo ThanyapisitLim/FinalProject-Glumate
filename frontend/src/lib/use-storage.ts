@@ -2,8 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { loadDb, parseDb } from "./db";
-import type { Patient } from "./patient";
-import { DEMO_DB_KEY, KEYS, subscribeStorage, type Session } from "./storage";
+import { DEMO_DB_KEY, KEYS, subscribeStorage, type PendingLogin } from "./storage";
 
 /**
  * Raw localStorage value that re-renders on change. Strings compare by value, so the snapshot is stable.
@@ -27,14 +26,13 @@ function parse<T>(raw: string | null): T | null {
   }
 }
 
-export function useSession() {
-  const raw = useStorageItem(KEYS.session);
-  return useMemo(() => parse<Session>(raw), [raw]);
-}
-
-export function usePatient() {
-  const raw = useStorageItem(KEYS.patient);
-  return useMemo(() => parse<Patient>(raw), [raw]);
+export function usePendingLogin() {
+  const raw = useSyncExternalStore(
+    subscribeStorage,
+    () => sessionStorage.getItem(KEYS.pendingLogin),
+    () => null,
+  );
+  return useMemo(() => parse<PendingLogin>(raw), [raw]);
 }
 
 /** The demo data store; seeds itself on first use. */

@@ -16,6 +16,14 @@ export function Label({ htmlFor, children }: { htmlFor?: string; children: React
   );
 }
 
+export function FormError({ message }: { message: string }) {
+  return (
+    <p role="alert" className={message ? "mb-4 text-center text-[14px] font-semibold text-[#E0242F]" : "sr-only"}>
+      {message}
+    </p>
+  );
+}
+
 /** Text input with an optional unit shown on the right (e.g. "สัปดาห์"). */
 export function TextInput({
   suffix,

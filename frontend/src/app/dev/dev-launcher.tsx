@@ -3,15 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/logo";
+import { logout } from "@/lib/api";
+import { forgetDevice, startDemo } from "@/lib/auth";
 import type { Patient } from "@/lib/patient";
-import {
-  clearAll,
-  clearPatient,
-  makeOtpRef,
-  setPatient,
-  setPendingLogin,
-  setSession,
-} from "@/lib/storage";
+import { makeOtpRef, setPendingLogin } from "@/lib/storage";
 
 const DEMO = { hn: "6701234", phone: "0812345678" };
 
@@ -46,17 +41,17 @@ const SHORTCUTS: Shortcut[] = [
     title: "เข้าสู่ระบบ",
     detail: "เริ่มใหม่จากศูนย์ (ล้างข้อมูลในเครื่องก่อน)",
     go: () => {
-      clearAll();
+      forgetDevice();
       return "/login";
     },
   },
   {
     page: "2",
     title: "กรอก OTP",
-    detail: "ใส่เลข 6 หลักอะไรก็ได้",
+    detail: "ดูหน้าจออย่างเดียว ถ้าจะ login จริงให้เริ่มที่หน้าเข้าสู่ระบบ",
     go: () => {
-      clearAll();
-      setPendingLogin({ ...DEMO, ref: makeOtpRef(), sentAt: Date.now() });
+      forgetDevice();
+      setPendingLogin({ ...DEMO, challengeId: "demo", ref: makeOtpRef(), sentAt: Date.now() });
       return "/otp";
     },
   },
@@ -65,8 +60,7 @@ const SHORTCUTS: Shortcut[] = [
     title: "ลงทะเบียน (ผู้ใช้ใหม่)",
     detail: "ฟอร์มว่าง เหมือนเข้าครั้งแรก",
     go: () => {
-      setSession(DEMO);
-      clearPatient();
+      startDemo(DEMO.hn, null);
       return "/register";
     },
   },
@@ -75,8 +69,7 @@ const SHORTCUTS: Shortcut[] = [
     title: "ข้อมูลผู้ป่วย (แก้ไข)",
     detail: "ฟอร์มที่กรอกข้อมูลตัวอย่างไว้แล้ว",
     go: () => {
-      setSession(DEMO);
-      setPatient(demoPatient());
+      startDemo(DEMO.hn, demoPatient());
       return "/register";
     },
   },
@@ -96,8 +89,7 @@ const SHORTCUTS: Shortcut[] = [
     title,
     detail: "ล็อกอินเป็นคุณนภัส พร้อมข้อมูลตัวอย่าง",
     go: () => {
-      setSession(DEMO);
-      setPatient(demoPatient());
+      startDemo(DEMO.hn, demoPatient());
       return path;
     },
   })),
@@ -143,7 +135,8 @@ export function DevLauncher() {
       <button
         type="button"
         onClick={() => {
-          clearAll();
+          forgetDevice();
+          logout().catch(() => {}); // backend may not be running while checking UI
           setCleared(true);
         }}
         className="mt-6 h-11 w-full rounded-[14px] border-[1.5px] border-line text-[15px] font-semibold text-muted transition hover:border-accent hover:text-accent"

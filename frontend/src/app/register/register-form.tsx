@@ -9,10 +9,19 @@ import {
   Checkbox,
   ChoiceButton,
   ComputedField,
+  FormError,
   Label,
   TextInput,
   primaryButtonClass,
 } from "@/components/ui";
+import {
+  ApiError,
+  eddFromGa,
+  errorMessage,
+  saveMe,
+  toPatient,
+  type ProfileInput,
+} from "@/lib/api";
 import {
   ageInYears,
   bmiLabel,
@@ -20,6 +29,7 @@ import {
   formatDateInput,
   onlyDigits,
   parseThaiDate,
+  toIsoDate,
 } from "@/lib/format";
 import {
   COMORBIDITIES,
@@ -28,7 +38,7 @@ import {
   currentGestationalAge,
   type Patient,
 } from "@/lib/patient";
-import { getPatient, getSession, setPatient } from "@/lib/storage";
+import { forgetAccount, setProfile, signOut, startDemo, useAccount } from "@/lib/auth";
 import { useNow } from "@/lib/use-now";
 
 type FormState = Omit<Patient, "hn" | "gaRecordedAt" | "consentAt"> & {
@@ -61,6 +71,36 @@ function toggle<T>(list: T[], value: T) {
     : [...list, value];
 }
 
+/** Form → API shape. Throws a message for the patient when a date is incomplete or impossible. */
+function toProfileInput(form: FormState, initial: FormState, now: Date): ProfileInput {
+  const isoDate = (value: string, label: string) => {
+    if (!value) return null;
+    const d = parseThaiDate(value);
+    if (!d) throw new ApiError(0, `${label}ไม่ถูกต้อง ใช้รูปแบบ วว/ดด/ปปปป (พ.ศ.)`);
+    return toIsoDate(d);
+  };
+  // Only EDD is stored. It wins unless the patient changed just the gestational age.
+  const eddEdited = form.edd !== initial.edd;
+  const gaEdited = form.gaWeeks !== initial.gaWeeks || form.gaDays !== initial.gaDays;
+  let edd = isoDate(form.edd, "กำหนดคลอด");
+  if (form.gaWeeks !== "" && (!form.edd || (gaEdited && !eddEdited))) {
+    edd = eddFromGa(Number(form.gaWeeks), Number(form.gaDays || 0), now);
+  }
+  return {
+    firstName: form.firstName.trim() || null,
+    lastName: form.lastName.trim() || null,
+    birthDate: isoDate(form.dob, "วันเดือนปีเกิด"),
+    prepregWeightKg: Number(form.prepregWeightKg) || null,
+    heightCm: Number(form.heightCm) || null,
+    edd,
+    diabetesType: form.diabetesType,
+    diagnosedAt: isoDate(form.diagnosedAt, "วันที่ได้รับการวินิจฉัย"),
+    comorbidities: form.comorbidities,
+    drugAllergies: form.drugAllergies.trim() || null,
+    treatmentPlans: form.treatmentPlans,
+  };
+}
+
 /** Keeps a decimal number like "62.5" while typing. */
 const decimal = (raw: string) =>
   raw
@@ -69,18 +109,19 @@ const decimal = (raw: string) =>
     .slice(0, 5);
 
 export function RegisterForm() {
-  use(browser("Session and profile are kept in localStorage."));
+  use(browser("The session is loaded in the browser and kept in memory."));
 
   const router = useRouter();
   const now = new Date(useNow());
-  const [session] = useState(getSession);
-  const [existing] = useState(getPatient);
-  const [form, setForm] = useState(() => initialState(existing, new Date()));
+  const account = useAccount();
+  const [initial, setInitial] = useState(() => initialState(account?.patient ?? null, new Date()));
+  const [form, setForm] = useState(initial);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
-  if (!session) redirect("/login");
+  if (!account) redirect("/login");
 
-  const isEdit = existing?.hn === session.hn;
+  const isEdit = account.patient !== null;
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -89,20 +130,49 @@ export function RegisterForm() {
   const age = dob ? ageInYears(dob, now) : null;
   const bmi = calcBmi(Number(form.prepregWeightKg), Number(form.heightCm));
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!form.consent || !session) return;
+    if (!form.consent || !account || submitting) return;
     setSubmitting(true);
-    const { consent, ...fields } = form;
-    const stamp = new Date().toISOString();
-    // TODO: send to the backend instead of localStorage.
-    setPatient({
-      ...fields,
-      hn: session.hn,
-      gaRecordedAt: fields.gaWeeks !== "" ? stamp : null,
-      consentAt: consent ? (existing?.consentAt ?? stamp) : null,
-    });
-    router.replace("/home");
+    setError("");
+    try {
+      const at = new Date();
+      const input = toProfileInput(form, initial, at);
+      let saved: Patient;
+      if (account.demo) {
+        saved = toPatient({ ...input, hn: account.hn, consentAt: at.toISOString() });
+        startDemo(account.hn, saved);
+      } else {
+        const me = await saveMe(input);
+        saved = toPatient(me);
+        setProfile(me);
+      }
+      // This screen stays mounted between visits: show what was actually stored next time.
+      const next = initialState(saved, at);
+      setInitial(next);
+      setForm(next);
+      router.replace("/home");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        forgetAccount();
+        return;
+      }
+      setError(errorMessage(err));
+    }
+    setSubmitting(false);
+  }
+
+  async function handleSignOut() {
+    if (submitting) return;
+    if (!window.confirm("ออกจากระบบ? ค่าน้ำตาลและข้อความที่บันทึกในเครื่องนี้จะถูกลบ")) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      await signOut();
+    } catch (err) {
+      setError(errorMessage(err));
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -336,6 +406,7 @@ export function RegisterForm() {
         >
           ยินยอมให้ทีมแพทย์ดูข้อมูลที่บันทึก
         </Checkbox>
+        <FormError message={error} />
         <button
           type="submit"
           disabled={!form.consent || submitting}
@@ -344,6 +415,14 @@ export function RegisterForm() {
           {isEdit ? "บันทึกการแก้ไข" : "บันทึกและเริ่มใช้งาน"}
         </button>
       </div>
+      <button
+        type="button"
+        onClick={handleSignOut}
+        disabled={submitting}
+        className="mx-auto mb-[calc(24px+env(safe-area-inset-bottom))] h-11 rounded-[14px] px-6 text-[15px] font-semibold text-accent transition hover:text-accent-hover disabled:opacity-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/40"
+      >
+        ออกจากระบบ
+      </button>
     </form>
   );
 }
