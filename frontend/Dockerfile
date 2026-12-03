@@ -7,9 +7,9 @@ RUN npm ci
 FROM node:22-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-# ตัวแปร NEXT_PUBLIC_* ถูกฝังตอน build ต้องส่งเป็น build-arg
-ARG NEXT_PUBLIC_API_URL
-ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# ที่อยู่ backend สำหรับ rewrite /api ถูกฝังตอน build ต้องส่งเป็น build-arg
+ARG BACKEND_URL=http://localhost:8000
+ENV BACKEND_URL=$BACKEND_URL
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
