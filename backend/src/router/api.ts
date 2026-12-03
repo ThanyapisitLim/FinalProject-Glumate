@@ -1,5 +1,6 @@
-import { Router } from "express";
+import { raw, Router } from "express";
 import { logout, requestOtp, verifyOtp } from "../controller/auth.js";
+import { deletePhoto, getLogbook, getPhoto, putPhoto, putReading, removeReading } from "../controller/logbook.js";
 import { getMe, putMe } from "../controller/me.js";
 import { requirePatient } from "../middleware/require-patient.js";
 
@@ -17,3 +18,10 @@ api.post("/auth/logout", logout);
 
 api.get("/me", requirePatient, getMe);
 api.put("/me", requirePatient, putMe);
+
+api.get("/logbook", requirePatient, getLogbook);
+api.put("/readings", requirePatient, putReading);
+api.delete("/readings/:id", requirePatient, removeReading);
+api.get("/readings/:id/photo", requirePatient, getPhoto);
+api.put("/readings/:id/photo", requirePatient, raw({ type: "image/jpeg", limit: "2mb" }), putPhoto);
+api.delete("/readings/:id/photo", requirePatient, deletePhoto);

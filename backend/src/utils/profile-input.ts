@@ -1,4 +1,5 @@
 import type { ProfileInput } from "../model/patient.js";
+import { bangkokDate, isCalendarDate } from "./dates.js";
 import { HttpError } from "./http-error.js";
 
 // ค่าเดียวกับ frontend/src/lib/patient.ts
@@ -15,16 +16,9 @@ function text(v: unknown, label: string, max: number) {
   return v.trim() || null;
 }
 
-/** วันนี้ (เวลาไทย) บวก/ลบจำนวนวัน เป็น "YYYY-MM-DD" */
-const bangkokDate = (offsetDays = 0) =>
-  new Date(Date.now() + offsetDays * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Asia/Bangkok" });
-
 function date(v: unknown, label: string, min: string, max: string) {
   if (isBlank(v)) return null;
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw invalid(label);
-  const d = new Date(`${v}T00:00:00Z`);
-  // เทียบกลับเพื่อกันวันที่ไม่มีจริง เช่น 2026-02-30
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) throw invalid(label);
+  if (!isCalendarDate(v)) throw invalid(label);
   if (v < min || v > max) throw new HttpError(400, `${label}ไม่ถูกต้อง กรุณาตรวจวันที่และปี พ.ศ.`);
   return v;
 }

@@ -1,4 +1,6 @@
 import { pool } from "../db/pool.js";
+import { transaction } from "../db/transaction.js";
+import { dropUnusedDefaultPlan, ensureTestPlan, lockPatient } from "./test-plan.js";
 
 export type ProfileInput = {
   firstName: string | null;
@@ -48,19 +50,25 @@ export async function getProfile(id: string) {
 }
 
 /** ใช้ทั้งลงทะเบียนครั้งแรกและแก้ไข: consent_at / registered_at เก็บเวลาครั้งแรกไว้ */
-export async function saveProfile(id: string, p: ProfileInput) {
-  const { rows } = await pool.query<PatientProfile>(
-    `UPDATE patients SET
-       first_name = $2, last_name = $3, birth_date = $4, prepreg_weight_kg = $5, height_cm = $6,
-       edd = $7, diabetes_type = $8, diagnosed_at = $9, comorbidities = $10,
-       drug_allergies = $11, treatment_plans = $12,
-       consent_at = COALESCE(consent_at, now()), registered_at = COALESCE(registered_at, now())
-     WHERE id = $1
-     RETURNING ${PROFILE_COLUMNS}`,
-    [
-      id, p.firstName, p.lastName, p.birthDate, p.prepregWeightKg, p.heightCm,
-      p.edd, p.diabetesType, p.diagnosedAt, p.comorbidities, p.drugAllergies, p.treatmentPlans,
-    ],
-  );
-  return rows[0] ?? null;
+export function saveProfile(id: string, p: ProfileInput) {
+  return transaction(async (client) => {
+    const oldStart = await lockPatient(client, id);
+    const { rows } = await client.query<PatientProfile>(
+      `UPDATE patients SET
+         first_name = $2, last_name = $3, birth_date = $4, prepreg_weight_kg = $5, height_cm = $6,
+         edd = $7, diabetes_type = $8, diagnosed_at = $9, comorbidities = $10,
+         drug_allergies = $11, treatment_plans = $12,
+         consent_at = COALESCE(consent_at, now()), registered_at = COALESCE(registered_at, now())
+       WHERE id = $1
+       RETURNING ${PROFILE_COLUMNS}`,
+      [
+        id, p.firstName, p.lastName, p.birthDate, p.prepregWeightKg, p.heightCm,
+        p.edd, p.diabetesType, p.diagnosedAt, p.comorbidities, p.drugAllergies, p.treatmentPlans,
+      ],
+    );
+    if (!rows[0]) return null;
+    if (oldStart) await dropUnusedDefaultPlan(client, id, oldStart);
+    await ensureTestPlan(client, id);
+    return rows[0];
+  });
 }

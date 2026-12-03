@@ -85,7 +85,7 @@ CREATE TABLE glucose_readings (
   measured_time  time        NOT NULL,
   value_mg_dl    smallint    NOT NULL CHECK (value_mg_dl BETWEEN 20 AND 600), -- ตรงกับ record-form.tsx
   food_text      text,
-  food_photo_url text,
+  food_photo_url text, -- key ใน bucket private "rec" ไม่ใช่ URL
   note           text,
   created_at     timestamptz NOT NULL DEFAULT now(),
   updated_at     timestamptz NOT NULL DEFAULT now(),
