@@ -90,3 +90,11 @@ export function saveProfile(id: string, p: ProfileInput) {
     return rows[0];
   });
 }
+
+export async function getLineLink(patientId: string) {
+  const { rows } = await pool.query<{ lineUserId: string | null; lineLinkedAt: Date | null }>(
+    `SELECT line_user_id AS "lineUserId", line_linked_at AS "lineLinkedAt" FROM patients WHERE id = $1`,
+    [patientId],
+  );
+  return rows[0] ?? null;
+}

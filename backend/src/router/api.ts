@@ -10,10 +10,10 @@ import {
 } from "../controller/doctor.js";
 import { getLinkStatus, lineCallback, requestLink, startLineLogin, verifyLink } from "../controller/line.js";
 import { deletePhoto, getLogbook, getPhoto, putPhoto, putReading, removeReading } from "../controller/logbook.js";
-
-import { getMe, putMe } from "../controller/me.js";
+import { getMe, getMeLine, putMe } from "../controller/me.js";
 import { getAttachment, getMessages, postMessage, putRead } from "../controller/messages.js";
 import { getPrescriptions } from "../controller/prescriptions.js";
+import { getSupportStatus, postSupport } from "../controller/support.js";
 import { requireDoctor } from "../middleware/require-doctor.js";
 import { requirePatient } from "../middleware/require-patient.js";
 
@@ -38,6 +38,7 @@ api.post("/link/verify", verifyLink);
 
 api.get("/me", requirePatient, getMe);
 api.put("/me", requirePatient, putMe);
+api.get("/me/line", requirePatient, getMeLine);
 
 // อ่านอย่างเดียว: การสั่งยาจะมาจาก dashboard แพทย์ ซึ่งต้องมี login แพทย์ก่อน
 api.get("/prescriptions", requirePatient, getPrescriptions);
@@ -54,6 +55,10 @@ api.get("/messages", requirePatient, getMessages);
 api.post("/messages", requirePatient, raw({ type: "multipart/form-data", limit: "9mb" }), postMessage);
 api.put("/messages/read", requirePatient, putRead);
 api.get("/messages/attachments/:id", requirePatient, getAttachment);
+
+// รายงานปัญหา / ขอลบบัญชี จากหน้าตั้งค่า
+api.get("/support", requirePatient, getSupportStatus);
+api.post("/support", requirePatient, postSupport);
 
 // Dashboard แพทย์
 api.post("/doctor/login", doctorLogin);

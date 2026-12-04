@@ -82,3 +82,21 @@ export async function pushText(userId: string, text: string) {
   });
   if (!res.ok) throw new Error(`LINE push ${res.status}`);
 }
+
+/**
+ * ชื่อและรูป LINE ปัจจุบัน (ไม่นับโควตาข้อความ) · ได้เฉพาะผู้ใช้ที่เป็นเพื่อนกับ LINE OA
+ * null = ดึงไม่ได้ เช่น บล็อก OA ไปแล้ว หรือยังไม่ได้ตั้ง token
+ */
+export async function getLineProfile(userId: string): Promise<{ name: string; picture: string | null } | null> {
+  if (!messagingToken) return null;
+  const res = await fetch(`${API_URL}/v2/bot/profile/${encodeURIComponent(userId)}`, {
+    headers: { Authorization: `Bearer ${messagingToken}` },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!res.ok) return null;
+  const p = (await res.json()) as { displayName?: unknown; pictureUrl?: unknown };
+  return {
+    name: typeof p.displayName === "string" ? p.displayName : "",
+    picture: typeof p.pictureUrl === "string" ? p.pictureUrl : null,
+  };
+}

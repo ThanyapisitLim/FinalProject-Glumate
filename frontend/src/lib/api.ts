@@ -74,6 +74,9 @@ export const verifyOtp = (challengeId: string, code: string) =>
   request<Profile>("POST", "/auth/verify-otp", { challengeId, code });
 export const logout = () => request<null>("POST", "/auth/logout");
 export const getMe = () => request<Profile>("GET", "/me");
+/** The LINE account sign-in codes go to. `name` / `picture` are null when LINE can't be reached. */
+export const getMeLine = () =>
+  request<{ linked: boolean; linkedAt: string | null; name: string | null; picture: string | null }>("GET", "/me/line");
 
 /** Linking LINE at the clinic: the code shows on the doctor's dashboard. See backend controller/line.ts. */
 export const getLinkStatus = () =>
@@ -150,6 +153,17 @@ export const getMessages = () =>
 /** Fields: subject, body, photo (JPEG, up to 4). */
 export const sendMessage = (form: FormData) => request<ApiMessage>("POST", "/messages", form);
 export const markMessagesRead = () => request<null>("PUT", "/messages/read");
+
+/** Settings → report a problem / ask to delete the account. The clinic handles both. */
+export type SupportRequest = {
+  kind: "problem" | "delete_account";
+  category?: "bug" | "wrong_data" | "login" | "suggestion" | "other";
+  message?: string;
+  /** app version, browser, language, screen size; never health data */
+  appInfo?: Record<string, string>;
+};
+export const postSupport = (r: SupportRequest) => request<{ id: string; createdAt: string }>("POST", "/support", r);
+export const getSupportStatus = () => request<{ deleteRequestedAt: string | null }>("GET", "/support");
 
 export const errorMessage = (e: unknown) =>
   e instanceof ApiError ? e.message : t("ระบบขัดข้อง กรุณาลองใหม่");

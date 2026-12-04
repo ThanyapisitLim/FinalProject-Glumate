@@ -165,6 +165,22 @@ CREATE TABLE message_attachments (
 
 CREATE INDEX message_attachments_message_id_idx ON message_attachments (message_id);
 
+-- ---------- Support ----------
+
+-- รายงานปัญหา / คำขอลบบัญชี จากหน้าตั้งค่า · คลินิกจัดการต่อ ไม่ลบข้อมูลอัตโนมัติ
+CREATE TABLE support_requests (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  patient_id  uuid        NOT NULL REFERENCES patients (id),
+  kind        varchar(20) NOT NULL CHECK (kind IN ('problem', 'delete_account')),
+  category    varchar(30),
+  message     text,
+  app_info    jsonb       NOT NULL DEFAULT '{}', -- เวอร์ชันแอป, browser, ภาษา, ขนาดจอ · ไม่มีข้อมูลสุขภาพ
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  resolved_at timestamptz
+);
+
+CREATE INDEX support_requests_patient_id_created_at_idx ON support_requests (patient_id, created_at);
+
 -- ---------- updated_at ----------
 
 CREATE FUNCTION set_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
