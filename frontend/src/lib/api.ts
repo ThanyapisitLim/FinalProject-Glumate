@@ -41,14 +41,16 @@ export class ApiError extends Error {
   }
 }
 
+const isRaw = (body: unknown): body is Blob | FormData => body instanceof Blob || body instanceof FormData;
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       method,
-      // A Blob sets its own Content-Type.
-      headers: body === undefined || body instanceof Blob ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
+      // A Blob or FormData sets its own Content-Type.
+      headers: body === undefined || isRaw(body) ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined || isRaw(body) ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, t("เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่"));
@@ -108,6 +110,30 @@ export const getPrescriptions = () =>
       note: string;
     }[]
   >("GET", "/prescriptions");
+
+export type ApiMessage = {
+  id: string;
+  sender: "patient" | "doctor" | "system";
+  kind: "med_update" | "test_reminder" | null;
+  /** ISO timestamp */
+  at: string;
+  subject: string;
+  body: string;
+  /** when the other side read it */
+  readAt: string | null;
+  prescriptionId: string | null;
+  /** attachment ids */
+  photos: string[];
+  /** med_update: the first insulin of that prescription, and how many there are */
+  medication: { insulin: string; injectTime: string; doseUnits: number; count: number } | null;
+};
+
+/** Oldest first. */
+export const getMessages = () =>
+  request<{ doctor: { name: string; initials: string } | null; messages: ApiMessage[] }>("GET", "/messages");
+/** Fields: subject, body, photo (JPEG, up to 4). */
+export const sendMessage = (form: FormData) => request<ApiMessage>("POST", "/messages", form);
+export const markMessagesRead = () => request<null>("PUT", "/messages/read");
 
 export const errorMessage = (e: unknown) =>
   e instanceof ApiError ? e.message : t("ระบบขัดข้อง กรุณาลองใหม่");

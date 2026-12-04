@@ -1,4 +1,4 @@
-/** Downscales an image file to a JPEG data URL small enough for localStorage (~30–80 KB). */
+/** Downscales an image file to a JPEG data URL (~30–80 KB at the default size). */
 export async function fileToThumbnail(file: File, maxSide = 720, quality = 0.78): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));

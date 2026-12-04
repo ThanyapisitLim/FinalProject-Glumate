@@ -1,6 +1,6 @@
 /**
  * Browser storage. The signed-in patient and their readings are NOT kept here (see auth.ts, logbook.ts).
- * Chat still lives in localStorage (`demoDb`) until it has an API. Only call these from browser-only components.
+ * Only call these from browser-only components.
  */
 import type { Patient } from "./patient";
 

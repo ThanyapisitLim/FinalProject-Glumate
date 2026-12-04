@@ -5,7 +5,9 @@ import { Fragment, use, useEffect, type ReactNode } from "react";
 import { browser } from "react-dom";
 import { CheckIcon, ChevronLeftIcon, DropIcon, PlusIcon, SyringeIcon } from "@/components/icons";
 import { primaryButtonClass } from "@/components/ui";
-import { markSeen, type ChatMessage } from "@/lib/db";
+import { useAccount } from "@/lib/auth";
+import { markChatRead, refreshChat, useChat, type Doctor } from "@/lib/chat";
+import type { ChatMessage } from "@/lib/db";
 import {
   cx,
   formatDayLabel,
@@ -30,10 +32,10 @@ import { useLogbook } from "@/lib/logbook";
 import { usePrescriptions } from "@/lib/prescriptions";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
-import { useDb } from "@/lib/use-storage";
 import { t } from "@/lib/i18n";
 
-const DOCTOR = { name: "พญ.ศิริพร", initials: "พญ." };
+/** How often an open chat checks for the doctor's reply. */
+const REFRESH_MS = 30_000;
 const WIDTH = "mx-auto w-full max-w-[720px]";
 
 type Reminder = {
@@ -48,11 +50,12 @@ type Reminder = {
 type TimelineItem = ChatMessage | Reminder;
 
 export function ChatView() {
-  use(browser("Messages are kept on this device."));
+  use(browser("The chat is loaded in the browser and kept in memory."));
   useRequirePatient();
+  const demo = useAccount()?.demo;
   const book = useLogbook();
   const prescriptions = usePrescriptions();
-  const db = useDb();
+  const chat = useChat();
   const now = new Date(useNow(30_000));
 
   // Live "time to check" card for today's slot that is due or forgotten.
@@ -65,10 +68,12 @@ export function ChatView() {
     (s) => s.state.kind === "missed" || s.state.kind === "due",
   );
 
-  // Chat is still demo data: hide its "ปรับยา" card when that order isn't one of this patient's.
-  const items: TimelineItem[] = db.messages.filter(
-    (m) => m.sender !== "system" || prescriptions.some((rx) => rx.id === m.prescriptionId),
-  );
+  // Demo chat: hide its "ปรับยา" card when that order isn't one of this patient's.
+  const items: TimelineItem[] = demo
+    ? chat.messages.filter(
+        (m) => m.sender !== "system" || prescriptions.some((rx) => rx.id === m.prescriptionId),
+      )
+    : [...chat.messages];
   if (type && current) {
     items.push({
       kind: "reminder",
@@ -91,9 +96,17 @@ export function ChatView() {
         : null,
   }));
 
+  // Screens stay mounted while hidden, but effects only run while the chat is on screen.
   useEffect(() => {
-    markSeen("chat");
-  }, []);
+    if (chat.unread) markChatRead(demo);
+  }, [chat.unread, demo]);
+
+  // useChat() refreshes when the chat opens; keep checking while it stays open.
+  useEffect(() => {
+    if (demo) return;
+    const timer = setInterval(refreshChat, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [demo]);
 
   // Keep the newest message in view when the list grows.
   useEffect(() => {
@@ -111,10 +124,10 @@ export function ChatView() {
           >
             <ChevronLeftIcon size={24} strokeWidth={2.2} />
           </Link>
-          <DoctorAvatar size="lg" />
+          <DoctorAvatar doctor={chat.doctor} size="lg" />
           <div>
             <h1 className="text-[19px] font-bold text-ink md:text-[21px]">
-              {DOCTOR.name}
+              {chat.doctor.name || t("คุณหมอ")}
             </h1>
             <p className="text-[14px] text-muted">{t("ตอบในเวลาทำการ")}</p>
           </div>
@@ -125,6 +138,11 @@ export function ChatView() {
         className={cx(WIDTH, "space-y-4 px-3 pt-4 pb-24 md:px-8 md:pt-6")}
         aria-label={t("บทสนทนา")}
       >
+        {rows.length === 0 ? (
+          <li className="px-4 pt-10 text-center text-[16px] text-muted">
+            {t("ยังไม่มีข้อความ กดปุ่ม + เพื่อเขียนถึงคุณหมอ")}
+          </li>
+        ) : null}
         {rows.map(({ item, dayPill }) => (
           <Fragment key={item.id}>
             {dayPill ? (
@@ -134,7 +152,7 @@ export function ChatView() {
                 </span>
               </li>
             ) : null}
-            <li>{renderItem(item)}</li>
+            <li>{renderItem(item, chat.doctor)}</li>
           </Fragment>
         ))}
       </ol>
@@ -150,7 +168,7 @@ export function ChatView() {
   );
 }
 
-function renderItem(item: TimelineItem) {
+function renderItem(item: TimelineItem, doctor: Doctor) {
   const time = formatTime(new Date(item.at));
 
   if ("kind" in item && item.kind === "reminder") {
@@ -179,6 +197,9 @@ function renderItem(item: TimelineItem) {
         <p className="mt-1 text-[28px] leading-tight font-bold text-accent">
           {item.dose} {t("ยูนิต")}
         </p>
+        {item.more ? (
+          <p className="mt-1 text-[14px] text-muted">{t("และยาอีก {n} รายการ", { n: item.more })}</p>
+        ) : null}
         <Link
           href={`/meds/${item.prescriptionId}`}
           className={cx(primaryButtonClass, "mt-4 h-12 text-[16px]")}
@@ -192,8 +213,8 @@ function renderItem(item: TimelineItem) {
   if (item.sender === "doctor") {
     return (
       <div className="flex items-end gap-2 pr-2 min-[360px]:pr-6">
-        <DoctorAvatar />
-        <div className="max-w-[78%] min-w-0 rounded-[20px] rounded-bl-md bg-surface px-4 py-3 text-[16px] text-body shadow-card md:max-w-[70%]">
+        <DoctorAvatar doctor={doctor} />
+        <div className="max-w-[78%] min-w-0 rounded-[20px] rounded-bl-md bg-surface px-4 py-3 text-[16px] whitespace-pre-line text-body shadow-card md:max-w-[70%]">
           {item.body}
         </div>
         <time className="shrink-0 pb-1 text-[12px] text-muted">{time}</time>
@@ -204,7 +225,10 @@ function renderItem(item: TimelineItem) {
   const photoCount = item.photos.length || item.photoCount || 0;
   return (
     <div className="flex items-end justify-end gap-2 pl-2 min-[360px]:pl-6">
-      <time className="shrink-0 pb-1 text-[12px] text-muted">{time}</time>
+      <span className="flex shrink-0 flex-col items-end pb-1 text-[12px] text-muted">
+        {item.readAt ? <span>{t("อ่านแล้ว")}</span> : null}
+        <time>{time}</time>
+      </span>
       <div className="max-w-[82%] min-w-0 rounded-[20px] rounded-br-md bg-primary-surface px-4 py-3 md:max-w-[70%]">
         {item.subject ? (
           <p className="text-[16px] font-bold text-ink">{item.subject}</p>
@@ -221,12 +245,20 @@ function renderItem(item: TimelineItem) {
                 key={i}
                 className="aspect-square overflow-hidden rounded-[12px] bg-white/50"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
-                <img
-                  src={src}
-                  alt={t("รูปที่ {n}", { n: i + 1 })}
-                  className="size-full object-cover"
-                />
+                {/* Sent photos open full size; demo photos are data URLs, which can't open in a tab. */}
+                <a
+                  href={src.startsWith("/api/") ? src : undefined}
+                  target="_blank"
+                  rel="noopener"
+                  className="block size-full"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- private photo behind the session cookie */}
+                  <img
+                    src={src}
+                    alt={t("รูปที่ {n}", { n: i + 1 })}
+                    className="size-full object-cover"
+                  />
+                </a>
               </li>
             ))}
           </ul>
@@ -264,7 +296,7 @@ function SystemRow({
   );
 }
 
-function DoctorAvatar({ size = "sm" }: { size?: "sm" | "lg" }) {
+function DoctorAvatar({ doctor, size = "sm" }: { doctor: Doctor; size?: "sm" | "lg" }) {
   return (
     <span
       aria-hidden="true"
@@ -273,7 +305,7 @@ function DoctorAvatar({ size = "sm" }: { size?: "sm" | "lg" }) {
         size === "lg" ? "size-11 text-[15px]" : "size-8 text-[12px]",
       )}
     >
-      {DOCTOR.initials}
+      {doctor.initials}
     </span>
   );
 }

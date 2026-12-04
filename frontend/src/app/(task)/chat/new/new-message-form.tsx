@@ -6,24 +6,31 @@ import { browser } from "react-dom";
 import { CloseIcon, PlusIcon, SendIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import {
+  FormError,
   Label,
   TextInput,
   inputClass,
   primaryButtonClass,
 } from "@/components/ui";
-import { sendPatientMessage } from "@/lib/db";
+import { errorMessage } from "@/lib/api";
+import { useAccount } from "@/lib/auth";
+import { sendChatMessage } from "@/lib/chat";
 import { cx } from "@/lib/format";
 import { fileToThumbnail } from "@/lib/image";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { t } from "@/lib/i18n";
 
-/** Photos from the library only — no camera, no glucose attachment (handoff §5 page 10). */
+/** Photos from the library only — no camera, no glucose attachment (handoff §5 page 10). Same limit as the backend. */
 const MAX_PHOTOS = 4;
+// maxLength below: same limits as backend/src/utils/message-input.ts
+/** Big enough to read a meter or a label, well under the backend's 2 MB per photo. */
+const PHOTO_SIDE = 1600;
 const WIDTH = "max-w-[640px]";
 
 export function NewMessageForm() {
-  use(browser("Drafts and photos stay on this device."));
+  use(browser("Drafts and photos stay on this device until sent."));
   useRequirePatient();
+  const demo = useAccount()?.demo;
 
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -31,8 +38,10 @@ export function NewMessageForm() {
   const [body, setBody] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
 
-  const canSend = (subject.trim() || body.trim()) && !busy;
+  const canSend = (subject.trim() || body.trim()) && !busy && !sending;
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
@@ -40,7 +49,7 @@ export function NewMessageForm() {
     try {
       const room = MAX_PHOTOS - photos.length;
       const thumbs = await Promise.all(
-        [...files].slice(0, room).map((f) => fileToThumbnail(f)),
+        [...files].slice(0, room).map((f) => fileToThumbnail(f, PHOTO_SIDE, 0.82)),
       );
       setPhotos((p) => [...p, ...thumbs].slice(0, MAX_PHOTOS));
     } finally {
@@ -49,15 +58,24 @@ export function NewMessageForm() {
     }
   }
 
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!canSend) return;
-    // TODO: POST to the backend.
-    sendPatientMessage({ subject: subject.trim(), body: body.trim(), photos });
+    setSending(true);
+    setError("");
+    try {
+      await sendChatMessage({ subject: subject.trim(), body: body.trim(), photos }, demo);
+    } catch (err) {
+      // The draft stays so the patient can try again.
+      setError(errorMessage(err));
+      setSending(false);
+      return;
+    }
     // This screen stays mounted between visits — clear the draft so the next message starts empty.
     setSubject("");
     setBody("");
     setPhotos([]);
+    setSending(false);
     router.replace("/chat");
   }
 
@@ -77,6 +95,7 @@ export function NewMessageForm() {
               id="subject"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
+              maxLength={255}
               placeholder={t("เช่น ค่าก่อนอาหารเช้ายังเกิน 95")}
               className="h-[52px]"
             />
@@ -88,6 +107,7 @@ export function NewMessageForm() {
               rows={4}
               value={body}
               onChange={(e) => setBody(e.target.value)}
+              maxLength={2000}
               placeholder={t("อยากถามคุณหมอเรื่องอะไรคะ")}
               className={cx(inputClass, "h-auto resize-none py-3")}
             />
@@ -162,13 +182,16 @@ export function NewMessageForm() {
       </div>
 
       <div className="sticky bottom-0 mt-auto land:static bg-surface/95 px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] backdrop-blur md:px-8">
+        <div className={cx("mx-auto", WIDTH)}>
+          <FormError message={error} />
+        </div>
         <button
           type="submit"
           disabled={!canSend}
           className={cx(primaryButtonClass, "mx-auto", WIDTH)}
         >
           <SendIcon size={22} />
-          {t("ส่ง")}
+          {sending ? t("กำลังส่ง…") : t("ส่ง")}
         </button>
       </div>
     </form>

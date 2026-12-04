@@ -3,10 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
-import { hasUnreadChat, parseDb } from "@/lib/db";
+import { useChatUnread } from "@/lib/chat";
 import { cx } from "@/lib/format";
-import { DEMO_DB_KEY } from "@/lib/storage";
-import { useStorageItem } from "@/lib/use-storage";
 import {
   ChartIcon,
   GridIcon,
@@ -70,8 +68,8 @@ function Navs({ isActive }: { isActive: IsActive }) {
 /** Dot on "ตั้งค่า" while the chat inside it has a new message from the doctor. */
 function UnreadDot({ href, className }: { href: string; className: string }) {
   const t = useT();
-  const db = parseDb(useStorageItem(DEMO_DB_KEY));
-  if (href !== "/settings" || !db || !hasUnreadChat(db)) return null;
+  const unread = useChatUnread();
+  if (href !== "/settings" || !unread) return null;
   return (
     <span
       role="img"

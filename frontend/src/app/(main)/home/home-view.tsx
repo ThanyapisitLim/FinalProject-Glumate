@@ -11,7 +11,7 @@ import {
   UserIcon,
 } from "@/components/icons";
 import { CONTENT_WIDTH, primaryButtonClass } from "@/components/ui";
-import { hasUnreadChat } from "@/lib/db";
+import { useChat } from "@/lib/chat";
 import {
   addDays,
   cx,
@@ -57,6 +57,7 @@ export function HomeView() {
   const { patient } = useRequirePatient();
   const book = useLogbook();
   const prescriptions = usePrescriptions();
+  const chat = useChat();
   const db = useDb();
   const now = new Date(useNow(30_000));
 
@@ -90,7 +91,7 @@ export function HomeView() {
     }
   }
 
-  const lastDoctorMsg = db.messages.findLast((m) => m.sender === "doctor");
+  const lastDoctorMsg = chat.messages.findLast((m) => m.sender === "doctor");
   const latestRx = prescriptions[0];
   const notifications: NotifItem[] = [];
   if (lastDoctorMsg) {
@@ -101,7 +102,7 @@ export function HomeView() {
       title: t("คุณหมอตอบกลับแล้ว"),
       subtitle: formatRelative(new Date(lastDoctorMsg.at), now),
       href: "/chat",
-      unread: hasUnreadChat(db),
+      unread: chat.unread,
     });
   }
   if (latestRx) {

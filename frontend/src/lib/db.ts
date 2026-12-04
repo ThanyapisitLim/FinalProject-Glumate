@@ -1,6 +1,7 @@
 /**
- * Demo data store kept in localStorage: chat for everyone (no API yet), and fictional readings for
- * accounts picked in /dev. Real readings come from the API (logbook.ts) and are never stored here.
+ * Demo data store kept in localStorage: fictional chat and readings for accounts picked in /dev.
+ * Real chat and readings come from the API (chat.ts, logbook.ts) and are never stored here; for real
+ * accounts only `seen.meds` is used.
  *
  * Seed values for the past 15 days are the paper logbook from the project brief (values only — no patient identity).
  */
@@ -22,8 +23,10 @@ export type ChatMessage =
       photos: string[];
       /** seeded messages have no real images, only a count */
       photoCount?: number;
+      /** when the doctor read it */
+      readAt?: string | null;
     }
-  | { id: string; sender: "doctor"; at: string; body: string }
+  | { id: string; sender: "doctor"; at: string; body: string; readAt?: string | null }
   | {
       id: string;
       sender: "system";
@@ -32,6 +35,8 @@ export type ChatMessage =
       prescriptionId: string;
       title: string;
       dose: number;
+      /** other insulins in the same prescription */
+      more?: number;
     };
 
 export type Db = {

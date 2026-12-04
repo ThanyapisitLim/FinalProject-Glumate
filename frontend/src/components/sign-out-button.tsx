@@ -12,7 +12,7 @@ export function SignOutButton({ className }: { className?: string }) {
   const [error, setError] = useState("");
 
   async function handleClick() {
-    if (!window.confirm(t("ออกจากระบบ? ข้อความแชทที่บันทึกในเครื่องนี้จะถูกลบ"))) return;
+    if (!window.confirm(t("ออกจากระบบใช่ไหม?"))) return;
     setBusy(true);
     setError("");
     try {

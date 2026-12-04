@@ -6,12 +6,11 @@ import { browser } from "react-dom";
 import { ChatIcon, ChevronRightIcon, UserIcon } from "@/components/icons";
 import { SignOutButton } from "@/components/sign-out-button";
 import { CONTENT_WIDTH, Segmented } from "@/components/ui";
-import { hasUnreadChat } from "@/lib/db";
+import { useChat } from "@/lib/chat";
 import { cx } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { PREFS_KEY, readPrefs, type Lang, type Prefs } from "@/lib/prefs";
 import { useRequirePatient } from "@/lib/use-require-patient";
-import { useDb } from "@/lib/use-storage";
 
 const LANGS: { value: Lang; label: string }[] = [
   { value: "th", label: "ไทย" },
@@ -21,7 +20,7 @@ const LANGS: { value: Lang; label: string }[] = [
 export function SettingsView() {
   use(browser("The session is loaded in the browser and kept in memory."));
   const { patient } = useRequirePatient();
-  const unread = hasUnreadChat(useDb());
+  const { unread } = useChat();
   const [prefs, setPrefs] = useState(readPrefs);
   const name = [patient.firstName, patient.lastName].filter(Boolean).join(" ");
 

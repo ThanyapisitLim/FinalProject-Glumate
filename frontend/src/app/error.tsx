@@ -3,6 +3,7 @@
 import { primaryButtonClass } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { resetAccountLoad } from "@/lib/auth";
+import { resetChatLoad } from "@/lib/chat";
 import { resetLogbookLoad } from "@/lib/logbook";
 import { resetPrescriptionsLoad } from "@/lib/prescriptions";
 import { t } from "@/lib/i18n";
@@ -18,6 +19,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
         type="button"
         onClick={() => {
           resetAccountLoad();
+          resetChatLoad();
           resetLogbookLoad();
           resetPrescriptionsLoad();
           retry();
