@@ -29,6 +29,8 @@ erDiagram
         varchar prefix "พญ. / นพ."
         varchar first_name
         varchar last_name
+        varchar email UK "login dashboard (ตัวพิมพ์เล็ก)"
+        text password_hash "scrypt"
         timestamptz created_at
     }
 
@@ -36,6 +38,8 @@ erDiagram
         uuid id PK
         varchar hn UK "คลินิกสร้างไว้ก่อน"
         varchar phone "ใช้คู่กับ HN ตอน login"
+        varchar line_user_id UK "ผูกที่คลินิก · OTP ส่งเข้า LINE นี้"
+        timestamptz line_linked_at
         uuid doctor_id FK "แพทย์เจ้าของไข้"
         varchar first_name
         varchar last_name
