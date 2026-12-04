@@ -124,7 +124,7 @@ erDiagram
     message_attachments {
         uuid id PK
         uuid message_id FK
-        text file_url
+        text file_url "key ใน bucket mes"
         smallint sort_order
     }
 ```
@@ -154,7 +154,8 @@ erDiagram
 - แผนเริ่มต้นสร้างตอนลงทะเบียน: `effective_from` = วันวินิจฉัย + 1 วัน (ไม่มีวันวินิจฉัย = วันที่ลงทะเบียน), `rotation` = `{pre,pp1h,pp2h}` · แก้วันวินิจฉัยแล้วแผนเลื่อนตามเฉพาะเมื่อยังไม่มีค่าน้ำตาลและแพทย์ยังไม่ปรับแผน
 - `glucose_readings.food_photo_url` เก็บ key ใน bucket private `rec` ไม่ใช่ URL · 0–1 รูปต่อการบันทึก
 - `messages`: CHECK ให้ `doctor_id` มีค่าเฉพาะตอน `sender_type = 'doctor'` และ `system_kind` มีค่าเฉพาะตอน `sender_type = 'system'`
-- `message_attachments` ไม่เกิน 4 รูปต่อข้อความ — บังคับในแอป
+- `message_attachments` ไม่เกิน 4 รูปต่อข้อความ (JPEG รูปละไม่เกิน 2 MB) — บังคับในแอป · `file_url` เก็บ key ใน bucket private `mes` ไม่ใช่ URL · ข้อความกับรูปแนบบันทึกใน transaction เดียวกัน
+- `messages.read_at` ของข้อความแพทย์ถูกตั้งเมื่อผู้ป่วยเปิดหน้าแชท (`PUT /api/messages/read`) · ของข้อความผู้ป่วยรอ dashboard แพทย์ตั้ง แล้วแอปแสดง "อ่านแล้ว"
 
 ---
 

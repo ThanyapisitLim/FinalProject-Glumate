@@ -2,6 +2,7 @@ import { raw, Router } from "express";
 import { logout, requestOtp, verifyOtp } from "../controller/auth.js";
 import { deletePhoto, getLogbook, getPhoto, putPhoto, putReading, removeReading } from "../controller/logbook.js";
 import { getMe, putMe } from "../controller/me.js";
+import { getAttachment, getMessages, postMessage, putRead } from "../controller/messages.js";
 import { getPrescriptions } from "../controller/prescriptions.js";
 import { requirePatient } from "../middleware/require-patient.js";
 
@@ -29,3 +30,9 @@ api.delete("/readings/:id", requirePatient, removeReading);
 api.get("/readings/:id/photo", requirePatient, getPhoto);
 api.put("/readings/:id/photo", requirePatient, raw({ type: "image/jpeg", limit: "2mb" }), putPhoto);
 api.delete("/readings/:id/photo", requirePatient, deletePhoto);
+
+// แชทกับแพทย์ · รูปแนบไม่เกิน 4 รูป รูปละไม่เกิน 2 MB
+api.get("/messages", requirePatient, getMessages);
+api.post("/messages", requirePatient, raw({ type: "multipart/form-data", limit: "9mb" }), postMessage);
+api.put("/messages/read", requirePatient, putRead);
+api.get("/messages/attachments/:id", requirePatient, getAttachment);

@@ -7,7 +7,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     res.status(err.status).json({ message: err.message });
     return;
   }
-  // body-parser: JSON ผิดรูปแบบหรือใหญ่เกินไป
+  // body-parser: ไฟล์รวมกันใหญ่เกิน limit
+  if (err?.status === 413) {
+    res.status(413).json({ message: "ไฟล์ใหญ่เกินไป" });
+    return;
+  }
+  // body-parser: JSON ผิดรูปแบบ
   if (err?.status >= 400 && err?.status < 500) {
     res.status(err.status).json({ message: "คำขอไม่ถูกต้อง" });
     return;

@@ -153,7 +153,7 @@ CREATE INDEX messages_prescription_id_idx ON messages (prescription_id);
 CREATE TABLE message_attachments (
   id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   message_id uuid     NOT NULL REFERENCES messages (id) ON DELETE CASCADE,
-  file_url   text     NOT NULL,
+  file_url   text     NOT NULL, -- key ใน bucket private "mes" ไม่ใช่ URL
   sort_order smallint NOT NULL DEFAULT 0
 );
 

@@ -3,7 +3,7 @@ import { getProfile } from "../model/patient.js";
 import { deleteReading, getPhotoKey, listReadings, saveReading, setPhotoKey } from "../model/reading.js";
 import { getTestPlans, getThresholds } from "../model/test-plan.js";
 import { HttpError } from "../utils/http-error.js";
-import { deleteFoodPhoto, getFoodPhoto, putFoodPhoto } from "../utils/photo-storage.js";
+import { foodPhotos, isJpeg } from "../utils/photo-storage.js";
 import { parseReadingInput } from "../utils/reading-input.js";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -34,14 +34,14 @@ export const putReading: RequestHandler = async (req, res) => {
 export const removeReading: RequestHandler = async (req, res) => {
   const key = await deleteReading(res.locals.patientId, readingId(req));
   if (key === undefined) throw notFound();
-  if (key) await deleteFoodPhoto(key);
+  if (key) await foodPhotos.delete(key);
   res.status(204).end();
 };
 
 export const getPhoto: RequestHandler = async (req, res) => {
   const key = await getPhotoKey(res.locals.patientId, readingId(req));
   if (!key) throw notFound();
-  const jpeg = await getFoodPhoto(key);
+  const jpeg = await foodPhotos.get(key);
   res.set("X-Content-Type-Options", "nosniff").type("image/jpeg").send(jpeg);
 };
 
@@ -49,27 +49,24 @@ export const putPhoto: RequestHandler = async (req, res) => {
   const patientId: string = res.locals.patientId;
   const id = readingId(req);
   const jpeg: unknown = req.body;
-  // ดูเนื้อไฟล์จริง ไม่เชื่อ Content-Type ที่ browser บอก
-  if (!Buffer.isBuffer(jpeg) || jpeg.length < 4 || jpeg.readUIntBE(0, 3) !== 0xffd8ff) {
-    throw new HttpError(400, "รูปต้องเป็นไฟล์ JPEG");
-  }
+  if (!isJpeg(jpeg)) throw new HttpError(400, "รูปต้องเป็นไฟล์ JPEG");
   if ((await getPhotoKey(patientId, id)) === undefined) throw notFound();
-  const key = await putFoodPhoto(patientId, jpeg);
+  const key = await foodPhotos.put(patientId, jpeg);
   let saved: Awaited<ReturnType<typeof setPhotoKey>>;
   try {
     saved = await setPhotoKey(patientId, id, key);
     if (!saved) throw notFound();
   } catch (err) {
-    await deleteFoodPhoto(key);
+    await foodPhotos.delete(key);
     throw err;
   }
-  if (saved.oldKey) await deleteFoodPhoto(saved.oldKey);
+  if (saved.oldKey) await foodPhotos.delete(saved.oldKey);
   res.json(saved.reading);
 };
 
 export const deletePhoto: RequestHandler = async (req, res) => {
   const saved = await setPhotoKey(res.locals.patientId, readingId(req), null);
   if (!saved) throw notFound();
-  if (saved.oldKey) await deleteFoodPhoto(saved.oldKey);
+  if (saved.oldKey) await foodPhotos.delete(saved.oldKey);
   res.json(saved.reading);
 };
