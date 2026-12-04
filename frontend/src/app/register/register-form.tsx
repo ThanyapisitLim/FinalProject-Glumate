@@ -5,6 +5,7 @@ import { redirect, useRouter } from "next/navigation";
 import { use, useState, type ReactNode } from "react";
 import { browser } from "react-dom";
 import { ChevronLeftIcon } from "@/components/icons";
+import { SignOutButton } from "@/components/sign-out-button";
 import {
   Checkbox,
   ChoiceButton,
@@ -39,7 +40,7 @@ import {
   currentGestationalAge,
   type Patient,
 } from "@/lib/patient";
-import { forgetAccount, setProfile, signOut, startDemo, useAccount } from "@/lib/auth";
+import { forgetAccount, setProfile, startDemo, useAccount } from "@/lib/auth";
 import { useNow } from "@/lib/use-now";
 
 type FormState = Omit<Patient, "hn" | "gaRecordedAt" | "consentAt"> & {
@@ -153,7 +154,7 @@ export function RegisterForm() {
       const next = initialState(saved, at);
       setInitial(next);
       setForm(next);
-      router.replace("/home");
+      router.replace(isEdit ? "/settings" : "/home");
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         forgetAccount();
@@ -164,25 +165,12 @@ export function RegisterForm() {
     setSubmitting(false);
   }
 
-  async function handleSignOut() {
-    if (submitting) return;
-    if (!window.confirm("ออกจากระบบ? ข้อความแชทที่บันทึกในเครื่องนี้จะถูกลบ")) return;
-    setSubmitting(true);
-    setError("");
-    try {
-      await signOut();
-    } catch (err) {
-      setError(errorMessage(err));
-      setSubmitting(false);
-    }
-  }
-
   return (
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
       <header className="sticky top-0 z-10 border-b land:static border-divider bg-surface px-4 pt-[calc(12px+env(safe-area-inset-top))] pb-3 md:px-8 md:pb-4">
         <div className="mx-auto flex max-w-[800px] items-center gap-1">
           <Link
-            href={isEdit ? "/home" : "/login"}
+            href={isEdit ? "/settings" : "/login"}
             aria-label="ย้อนกลับ"
             className="-ml-1 grid size-11 place-items-center rounded-full text-ink hover:bg-tint-1"
           >
@@ -417,14 +405,10 @@ export function RegisterForm() {
           {isEdit ? "บันทึกการแก้ไข" : "บันทึกและเริ่มใช้งาน"}
         </button>
       </div>
-      <button
-        type="button"
-        onClick={handleSignOut}
-        disabled={submitting}
-        className="mx-auto mb-[calc(24px+env(safe-area-inset-bottom))] h-11 rounded-[14px] px-6 text-[15px] font-semibold text-accent transition hover:text-accent-hover disabled:opacity-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/40"
-      >
-        ออกจากระบบ
-      </button>
+      {/* Registered patients sign out from "ตั้งค่า" */}
+      {isEdit ? null : (
+        <SignOutButton className="mx-auto w-full max-w-[800px] px-4 pb-[calc(24px+env(safe-area-inset-bottom))] md:px-8" />
+      )}
     </form>
   );
 }

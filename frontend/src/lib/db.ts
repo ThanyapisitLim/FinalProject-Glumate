@@ -210,6 +210,12 @@ export function sendPatientMessage(input: {
   save(db);
 }
 
+/** The doctor wrote something after the patient last opened the chat. */
+export function hasUnreadChat(db: Db) {
+  const last = db.messages.findLast((m) => m.sender === "doctor");
+  return !!last && (!db.seen.chat || db.seen.chat < last.at);
+}
+
 export function markSeen(key: keyof Db["seen"]) {
   const db = loadDb();
   db.seen = { ...db.seen, [key]: new Date().toISOString() };

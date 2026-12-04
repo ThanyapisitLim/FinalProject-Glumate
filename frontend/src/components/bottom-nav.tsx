@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { hasUnreadChat, parseDb } from "@/lib/db";
 import { cx } from "@/lib/format";
+import { DEMO_DB_KEY } from "@/lib/storage";
+import { useStorageItem } from "@/lib/use-storage";
 import {
   ChartIcon,
-  ChatIcon,
   GridIcon,
   HomeIcon,
+  SettingsIcon,
   SyringeIcon,
-  UserIcon,
 } from "./icons";
 import { Logo } from "./logo";
 
@@ -21,7 +23,8 @@ const TABS = [
   { href: "/graph", label: "กราฟ", short: "กราฟ", Icon: ChartIcon },
   { href: "/logbook", label: "บันทึกน้ำตาล", short: "บันทึก", Icon: GridIcon },
   { href: "/meds", label: "ยา", short: "ยา", Icon: SyringeIcon },
-  { href: "/chat", label: "คุยกับหมอ", short: "แชท", Icon: ChatIcon },
+  // Chat and the patient profile are inside.
+  { href: "/settings", label: "ตั้งค่า", short: "ตั้งค่า", Icon: SettingsIcon },
 ] as const;
 
 type IsActive = (href: string) => boolean;
@@ -45,7 +48,11 @@ function NavsForPath() {
   const pathname = usePathname();
   return (
     <Navs
-      isActive={(href) => pathname === href || pathname.startsWith(`${href}/`)}
+      isActive={(href) =>
+        pathname === href ||
+        pathname.startsWith(`${href}/`) ||
+        (href === "/settings" && pathname === "/chat")
+      }
     />
   );
 }
@@ -56,6 +63,19 @@ function Navs({ isActive }: { isActive: IsActive }) {
       <BottomNav isActive={isActive} />
       <SideNav isActive={isActive} />
     </>
+  );
+}
+
+/** Dot on "ตั้งค่า" while the chat inside it has a new message from the doctor. */
+function UnreadDot({ href, className }: { href: string; className: string }) {
+  const db = parseDb(useStorageItem(DEMO_DB_KEY));
+  if (href !== "/settings" || !db || !hasUnreadChat(db)) return null;
+  return (
+    <span
+      role="img"
+      aria-label="มีข้อความใหม่"
+      className={cx("size-2.5 rounded-full bg-accent ring-2 ring-surface", className)}
+    />
   );
 }
 
@@ -100,7 +120,10 @@ function BottomNav({ isActive }: { isActive: IsActive }) {
                   </>
                 ) : (
                   <>
-                    <Icon size={22} />
+                    <span className="relative">
+                      <Icon size={22} />
+                      <UnreadDot href={href} className="absolute -top-1 -right-1.5" />
+                    </span>
                     <span className="whitespace-nowrap">
                       <TabLabel label={label} short={short} />
                     </span>
@@ -145,24 +168,16 @@ function SideNav({ isActive }: { isActive: IsActive }) {
                     : "text-muted hover:bg-tint-1 hover:text-ink",
                 )}
               >
-                <Icon size={22} strokeWidth={active ? 2 : 1.8} />
+                <span className="relative">
+                  <Icon size={22} strokeWidth={active ? 2 : 1.8} />
+                  {active ? null : <UnreadDot href={href} className="absolute -top-1 -right-1.5" />}
+                </span>
                 <span className="text-center">{label}</span>
               </Link>
             </li>
           );
         })}
       </ul>
-
-      <Link
-        href="/register"
-        className={cx(
-          item,
-          "mt-auto text-muted hover:bg-tint-1 hover:text-ink",
-        )}
-      >
-        <UserIcon size={22} />
-        <span className="text-center">ข้อมูลผู้ป่วย</span>
-      </Link>
     </nav>
   );
 }

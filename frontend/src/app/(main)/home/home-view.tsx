@@ -11,6 +11,7 @@ import {
   UserIcon,
 } from "@/components/icons";
 import { CONTENT_WIDTH, primaryButtonClass } from "@/components/ui";
+import { hasUnreadChat } from "@/lib/db";
 import {
   addDays,
   cx,
@@ -99,7 +100,7 @@ export function HomeView() {
       title: "คุณหมอตอบกลับแล้ว",
       subtitle: formatRelative(new Date(lastDoctorMsg.at), now),
       href: "/chat",
-      unread: !db.seen.chat || db.seen.chat < lastDoctorMsg.at,
+      unread: hasUnreadChat(db),
     });
   }
   if (latestRx) {
@@ -138,7 +139,7 @@ export function HomeView() {
           <h1 className="min-w-0 truncate text-[24px] font-bold text-on-primary md:text-[30px]">
             {patient.firstName ? `สวัสดี คุณ${patient.firstName}` : "สวัสดีค่ะ"}
           </h1>
-          {/* On iPad landscape the sidebar has this link instead */}
+          {/* With the sidebar, "ตั้งค่า" is always in view and has this link */}
           <Link
             href="/register"
             aria-label="ข้อมูลผู้ป่วย"
