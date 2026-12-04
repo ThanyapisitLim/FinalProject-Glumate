@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, use, useEffect, type ReactNode } from "react";
 import { browser } from "react-dom";
-import { CheckIcon, ChevronLeftIcon, DropIcon, PlusIcon, SyringeIcon } from "@/components/icons";
+import { ChevronLeftIcon, PlusIcon, SyringeIcon } from "@/components/icons";
 import { primaryButtonClass } from "@/components/ui";
 import { useAccount } from "@/lib/auth";
 import { markChatRead, refreshChat, useChat, type Doctor } from "@/lib/chat";
@@ -15,20 +15,6 @@ import {
   startOfDay,
   toIsoDate,
 } from "@/lib/format";
-import {
-  MEALS,
-  MEAL_LABEL,
-  TEST_TYPE_LABEL,
-  type Meal,
-  type TestType,
-} from "@/lib/glucose";
-import {
-  dueAt,
-  scheduledTestType,
-  slotState,
-  type SlotState,
-} from "@/lib/schedule";
-import { useLogbook } from "@/lib/logbook";
 import { usePrescriptions } from "@/lib/prescriptions";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
@@ -38,54 +24,20 @@ import { t } from "@/lib/i18n";
 const REFRESH_MS = 30_000;
 const WIDTH = "mx-auto w-full max-w-[720px]";
 
-type Reminder = {
-  kind: "reminder";
-  id: string;
-  at: string;
-  date: string;
-  meal: Meal;
-  testType: TestType;
-  steps: { meal: Meal; state: SlotState }[];
-};
-type TimelineItem = ChatMessage | Reminder;
-
 export function ChatView() {
   use(browser("The chat is loaded in the browser and kept in memory."));
   useRequirePatient();
   const demo = useAccount()?.demo;
-  const book = useLogbook();
   const prescriptions = usePrescriptions();
   const chat = useChat();
   const now = new Date(useNow(30_000));
 
-  // Live "time to check" card for today's slot that is due or forgotten.
-  const today = toIsoDate(now);
-  const type = scheduledTestType(today, book);
-  const steps = type
-    ? MEALS.map((meal) => ({ meal, state: slotState(book, { date: today, meal, testType: type, now }) }))
-    : [];
-  const current = steps.find(
-    (s) => s.state.kind === "missed" || s.state.kind === "due",
-  );
-
   // Demo chat: hide its "ปรับยา" card when that order isn't one of this patient's.
-  const items: TimelineItem[] = demo
+  const items: ChatMessage[] = demo
     ? chat.messages.filter(
         (m) => m.sender !== "system" || prescriptions.some((rx) => rx.id === m.prescriptionId),
       )
     : [...chat.messages];
-  if (type && current) {
-    items.push({
-      kind: "reminder",
-      id: `reminder-${today}-${current.meal}`,
-      at: dueAt(today, current.meal, type).toISOString(),
-      date: today,
-      meal: current.meal,
-      testType: type,
-      steps,
-    });
-  }
-  items.sort((a, b) => (a.at < b.at ? -1 : 1));
   // Show a date pill before the first item of each day.
   const rows = items.map((item, i) => ({
     item,
@@ -168,26 +120,8 @@ export function ChatView() {
   );
 }
 
-function renderItem(item: TimelineItem, doctor: Doctor) {
+function renderItem(item: ChatMessage, doctor: Doctor) {
   const time = formatTime(new Date(item.at));
-
-  if ("kind" in item && item.kind === "reminder") {
-    return (
-      <SystemRow icon={<DropIcon size={18} />} time={time}>
-        <p className="text-[14px] font-bold text-accent">{t("ถึงเวลาตรวจน้ำตาล")}</p>
-        <Stepper steps={item.steps} current={item.meal} />
-        <p className="mt-4 text-[18px] font-bold text-ink">
-          {TEST_TYPE_LABEL[item.testType]} {t("มื้อ{meal}", { meal: MEAL_LABEL[item.meal] })}
-        </p>
-        <Link
-          href={`/record?date=${item.date}&meal=${item.meal}&type=${item.testType}`}
-          className={cx(primaryButtonClass, "mt-3 h-12 text-[16px]")}
-        >
-          {t("บันทึกค่า")}
-        </Link>
-      </SystemRow>
-    );
-  }
 
   if (item.sender === "system") {
     return (
@@ -307,58 +241,5 @@ function DoctorAvatar({ doctor, size = "sm" }: { doctor: Doctor; size?: "sm" | "
     >
       {doctor.initials}
     </span>
-  );
-}
-
-function Stepper({
-  steps,
-  current,
-}: {
-  steps: { meal: Meal; state: SlotState }[];
-  current: Meal;
-}) {
-  return (
-    <ol className="mt-4 flex items-start">
-      {steps.map((s, i) => {
-        const done = s.state.kind === "reading";
-        const isCurrent = s.meal === current;
-        return (
-          <li
-            key={s.meal}
-            className={cx("flex items-start", i < steps.length - 1 && "flex-1")}
-          >
-            <div className="flex w-14 flex-col items-center gap-1">
-              <span
-                className={cx(
-                  "grid size-9 place-items-center rounded-full text-[15px] font-bold",
-                  done && "bg-[#12A150] text-white",
-                  !done && isCurrent && "border-2 border-accent text-accent",
-                  !done && !isCurrent && "border-2 border-line text-muted",
-                )}
-              >
-                {done ? <CheckIcon size={18} strokeWidth={3} /> : i + 1}
-              </span>
-              <span
-                className={cx(
-                  "text-[13px]",
-                  isCurrent ? "font-bold text-accent" : "text-muted",
-                )}
-              >
-                {MEAL_LABEL[s.meal]}
-              </span>
-            </div>
-            {i < steps.length - 1 ? (
-              <span
-                aria-hidden="true"
-                className={cx(
-                  "mt-[17px] h-0 flex-1 border-t-2 border-dashed",
-                  done ? "border-accent" : "border-line",
-                )}
-              />
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
   );
 }

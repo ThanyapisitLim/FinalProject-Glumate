@@ -141,7 +141,7 @@ erDiagram
 | `test_type` | `pre` (ก่อนอาหาร), `pp1h` (หลัง 1 ชม.), `pp2h` (หลัง 2 ชม.) |
 | `meal` | `breakfast`, `lunch`, `dinner` |
 | `sender_type` | `patient`, `doctor`, `system` |
-| `system_kind` | `med_update` (ปรับยา), `test_reminder` (ถึงเวลาตรวจ) |
+| `system_kind` | `med_update` (ปรับยา), `test_reminder` (ถึงเวลาตรวจ — สำรองไว้สำหรับช่องทางแจ้งเตือนในอนาคต ไม่แสดงในแชท) |
 
 ---
 

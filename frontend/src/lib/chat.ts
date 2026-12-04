@@ -62,7 +62,7 @@ function fromApi(m: ApiMessage): ChatMessage | null {
       more: count - 1,
     };
   }
-  // test_reminder: the chat shows a live "ถึงเวลาตรวจน้ำตาล" card instead.
+  // test_reminder: reminders to check glucose don't belong in the chat with the doctor.
   return null;
 }
 

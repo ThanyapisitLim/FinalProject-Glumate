@@ -211,7 +211,6 @@ export const EN: Record<string, string> = {
   ตอบในเวลาทำการ: "Replies during office hours",
   บทสนทนา: "Conversation",
   เขียนข้อความถึงคุณหมอ: "Write to your doctor",
-  ถึงเวลาตรวจน้ำตาล: "Time to check your glucose",
   บันทึกค่า: "Record",
   ปรับยา: "Medication changed",
   ดูรายละเอียด: "See details",
