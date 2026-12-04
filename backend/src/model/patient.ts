@@ -22,6 +22,8 @@ export type PatientProfile = ProfileInput & {
   phone: string;
   consentAt: Date | null;
   registeredAt: Date | null;
+  /** null = ยังไม่ได้ผูก LINE */
+  lineLinkedAt: Date | null;
 };
 
 // numeric ของ pg คืนเป็น string จึงแปลงเป็น float8
@@ -31,14 +33,30 @@ const PROFILE_COLUMNS = `
   prepreg_weight_kg::float8 AS "prepregWeightKg", height_cm::float8 AS "heightCm", edd,
   diabetes_type AS "diabetesType", diagnosed_at AS "diagnosedAt", comorbidities,
   drug_allergies AS "drugAllergies", treatment_plans AS "treatmentPlans",
-  consent_at AS "consentAt", registered_at AS "registeredAt"`;
+  consent_at AS "consentAt", registered_at AS "registeredAt", line_linked_at AS "lineLinkedAt"`;
 
-export async function findPatientIdByLogin(hn: string, phone: string) {
-  const { rows } = await pool.query<{ id: string }>(
-    "SELECT id FROM patients WHERE hn = $1 AND phone = $2",
+export async function findPatientByLogin(hn: string, phone: string) {
+  const { rows } = await pool.query<{ id: string; lineUserId: string | null }>(
+    `SELECT id, line_user_id AS "lineUserId" FROM patients WHERE hn = $1 AND phone = $2`,
     [hn, phone],
   );
-  return rows[0]?.id ?? null;
+  return rows[0] ?? null;
+}
+
+/**
+ * 1 LINE ต่อ 1 ผู้ป่วย: ถ้า LINE นี้เคยผูกกับคนอื่น ย้ายมาที่คนนี้ และ LINE เดิมของคนนี้หลุดทันที
+ */
+export function linkLine(patientId: string, lineUserId: string) {
+  return transaction(async (client) => {
+    await client.query(
+      "UPDATE patients SET line_user_id = NULL, line_linked_at = NULL WHERE line_user_id = $1 AND id <> $2",
+      [lineUserId, patientId],
+    );
+    await client.query("UPDATE patients SET line_user_id = $2, line_linked_at = now() WHERE id = $1", [
+      patientId,
+      lineUserId,
+    ]);
+  });
 }
 
 export async function getProfile(id: string) {

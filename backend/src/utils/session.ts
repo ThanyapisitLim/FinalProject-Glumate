@@ -4,39 +4,57 @@ import jwt from "jsonwebtoken";
 const secret = process.env.JWT_SECRET ?? "";
 if (secret.length < 32) throw new Error("JWT_SECRET must be at least 32 characters");
 
-export const SESSION_COOKIE = "glumate_session";
-const SESSION_SECONDS = 7 * 24 * 60 * 60;
-/** กัน token ของผู้ป่วยถูกใช้กับ API แพทย์ในเฟสถัดไป */
-const AUDIENCE = "patient";
+const base: CookieOptions = { httpOnly: true, secure: true, sameSite: "strict", path: "/" };
 
-const cookieOptions: CookieOptions = {
-  httpOnly: true,
-  secure: true,
-  sameSite: "strict",
-  path: "/",
-};
-
-export function setSessionCookie(res: Response, patientId: string) {
-  const token = jwt.sign({}, secret, {
-    algorithm: "HS256",
-    subject: patientId,
-    audience: AUDIENCE,
-    expiresIn: SESSION_SECONDS,
-  });
-  res.cookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_SECONDS * 1000 });
+/**
+ * cookie ที่เป็น JWT แต่ละชนิดใช้ audience ของตัวเอง token ผู้ป่วยจึงใช้กับ API แพทย์ไม่ได้ และกลับกัน
+ * `sameSite: "lax"` ใช้เฉพาะ cookie ที่ต้องส่งตอน LINE redirect กลับมา (มาจากโดเมนอื่น)
+ */
+function cookieToken<T extends object>(name: string, audience: string, seconds: number, options: CookieOptions = {}) {
+  const opts = { ...base, ...options };
+  return {
+    name,
+    set(res: Response, subject: string, claims = {} as T) {
+      const token = jwt.sign(claims, secret, { algorithm: "HS256", subject, audience, expiresIn: seconds });
+      res.cookie(name, token, { ...opts, maxAge: seconds * 1000 });
+    },
+    clear(res: Response) {
+      res.clearCookie(name, opts);
+    },
+    /** null ถ้า token ไม่ถูกต้องหรือหมดอายุ */
+    verify(token: unknown): (T & { sub: string }) | null {
+      if (typeof token !== "string") return null;
+      try {
+        const payload = jwt.verify(token, secret, { algorithms: ["HS256"], audience });
+        return typeof payload === "object" && payload.sub ? (payload as T & { sub: string }) : null;
+      } catch {
+        return null;
+      }
+    },
+  };
 }
 
-export function clearSessionCookie(res: Response) {
-  res.clearCookie(SESSION_COOKIE, cookieOptions);
-}
+/** session ผู้ป่วย 7 วัน */
+export const patientSession = cookieToken("glumate_session", "patient", 7 * 24 * 60 * 60);
+/** session แพทย์ 12 ชั่วโมง (1 กะ) */
+export const doctorSession = cookieToken("glumate_doctor", "doctor", 12 * 60 * 60);
+/** state / nonce / PKCE ระหว่างไปหน้า LINE · subject = state */
+export const lineOauth = cookieToken<{ nonce: string; verifier: string }>(
+  "glumate_line_oauth",
+  "line-oauth",
+  10 * 60,
+  { sameSite: "lax", path: "/api/line" },
+);
+/** บัญชี LINE ที่เพิ่งยืนยัน รอผูกกับ HN ที่คลินิก · subject = LINE user id */
+export const lineLink = cookieToken<{ name: string; picture: string | null }>(
+  "glumate_line_link",
+  "line-link",
+  30 * 60,
+  { path: "/api" },
+);
 
-/** คืน patient id หรือ null ถ้า token ไม่ถูกต้องหรือหมดอายุ */
-export function verifySessionToken(token: unknown): string | null {
-  if (typeof token !== "string") return null;
-  try {
-    const payload = jwt.verify(token, secret, { algorithms: ["HS256"], audience: AUDIENCE });
-    return typeof payload === "object" ? (payload.sub ?? null) : null;
-  } catch {
-    return null;
-  }
-}
+// ชื่อเดิมที่ส่วนอื่นใช้อยู่
+export const SESSION_COOKIE = patientSession.name;
+export const setSessionCookie = (res: Response, patientId: string) => patientSession.set(res, patientId);
+export const clearSessionCookie = (res: Response) => patientSession.clear(res);
+export const verifySessionToken = (token: unknown) => patientSession.verify(token)?.sub ?? null;

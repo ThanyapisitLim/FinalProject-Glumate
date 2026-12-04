@@ -1,9 +1,20 @@
 import { raw, Router } from "express";
 import { logout, requestOtp, verifyOtp } from "../controller/auth.js";
+import {
+  deletePatientLine,
+  doctorLogin,
+  doctorLogout,
+  getDoctorMe,
+  getDoctorPatients,
+  getLinkRequests,
+} from "../controller/doctor.js";
+import { getLinkStatus, lineCallback, requestLink, startLineLogin, verifyLink } from "../controller/line.js";
 import { deletePhoto, getLogbook, getPhoto, putPhoto, putReading, removeReading } from "../controller/logbook.js";
+
 import { getMe, putMe } from "../controller/me.js";
 import { getAttachment, getMessages, postMessage, putRead } from "../controller/messages.js";
 import { getPrescriptions } from "../controller/prescriptions.js";
+import { requireDoctor } from "../middleware/require-doctor.js";
 import { requirePatient } from "../middleware/require-patient.js";
 
 export const api = Router();
@@ -17,6 +28,13 @@ api.use((_req, res, next) => {
 api.post("/auth/request-otp", requestOtp);
 api.post("/auth/verify-otp", verifyOtp);
 api.post("/auth/logout", logout);
+
+// ผูก LINE ครั้งแรกที่คลินิก (ดู controller/line.ts)
+api.get("/line/login", startLineLogin);
+api.get("/line/callback", lineCallback);
+api.get("/link", getLinkStatus);
+api.post("/link/request", requestLink);
+api.post("/link/verify", verifyLink);
 
 api.get("/me", requirePatient, getMe);
 api.put("/me", requirePatient, putMe);
@@ -36,3 +54,11 @@ api.get("/messages", requirePatient, getMessages);
 api.post("/messages", requirePatient, raw({ type: "multipart/form-data", limit: "9mb" }), postMessage);
 api.put("/messages/read", requirePatient, putRead);
 api.get("/messages/attachments/:id", requirePatient, getAttachment);
+
+// Dashboard แพทย์
+api.post("/doctor/login", doctorLogin);
+api.post("/doctor/logout", doctorLogout);
+api.get("/doctor/me", requireDoctor, getDoctorMe);
+api.get("/doctor/patients", requireDoctor, getDoctorPatients);
+api.get("/doctor/link-requests", requireDoctor, getLinkRequests);
+api.delete("/doctor/patients/:id/line", requireDoctor, deletePatientLine);

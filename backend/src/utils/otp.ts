@@ -1,24 +1,36 @@
 /**
  * OTP เก็บในหน่วยความจำ: หายเมื่อ restart และใช้ได้กับ backend instance เดียว
  * ถ้าจะรันหลาย instance ต้องย้ายไปเก็บใน DB หรือ Redis
+ *
+ * มี 2 แบบ:
+ * - login: ส่งรหัสทางช่องทางที่ตั้งใน OTP_CHANNEL (log ตอน dev / line)
+ * - link: ผูก LINE ครั้งแรกที่คลินิก รหัสไม่ถูกส่งไปไหน แต่ขึ้นใน dashboard ของแพทย์เจ้าของไข้
  */
 import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { HttpError } from "./http-error.js";
+import { lineMessagingEnabled, pushText } from "./line.js";
 
 const TTL_MS = 5 * 60 * 1000;
+/** ผูก LINE: ให้เวลาแพทย์เปิด dashboard แล้วบอกรหัส */
+const LINK_TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 5;
 const REF_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
+export type LinkRequest = { lineUserId: string; lineName: string; linePicture: string | null };
+
 type Challenge = {
   /** null = HN กับเบอร์ไม่ตรงกับใคร ยืนยันไม่มีทางผ่าน */
   patientId: string | null;
   account: string;
   code: string;
+  ref: string;
   attempts: number;
   expiresAt: number;
+  /** มีเฉพาะคำขอผูก LINE */
+  link?: LinkRequest;
 };
 
 const challenges = new Map<string, Challenge>();
@@ -46,18 +58,23 @@ export function checkRequestLimit(account: string) {
   requests.set(account, [...recent, now]);
 }
 
-export function createChallenge(account: string, patientId: string | null) {
+/** `account` แยกตามแบบด้วย เช่น "login:HN|เบอร์" กับ "link:HN|เบอร์" */
+export function createChallenge(account: string, patientId: string | null, link?: LinkRequest) {
   // รหัสใหม่ทำให้รหัสเก่าของบัญชีเดียวกันใช้ไม่ได้
   for (const [id, c] of challenges) if (c.account === account) challenges.delete(id);
   const challengeId = randomUUID();
   const code = String(randomInt(1_000_000)).padStart(6, "0");
   const ref = Array.from({ length: 4 }, () => REF_CHARS[randomInt(REF_CHARS.length)]).join("");
-  challenges.set(challengeId, { patientId, account, code, attempts: 0, expiresAt: Date.now() + TTL_MS });
+  const ttl = link ? LINK_TTL_MS : TTL_MS;
+  challenges.set(challengeId, { patientId, account, code, ref, attempts: 0, expiresAt: Date.now() + ttl, link });
   return { challengeId, code, ref };
 }
 
-/** คืน patient id ถ้ารหัสถูก (ใช้ได้ครั้งเดียว) ไม่อย่างนั้นคืน null */
-export function verifyChallenge(challengeId: string, code: string): string | null {
+/**
+ * คืนคำขอที่ยืนยันสำเร็จ (ใช้ได้ครั้งเดียว) ไม่อย่างนั้นคืน null
+ * `lineUserId`: คำขอผูก LINE ต้องยืนยันจากบัญชี LINE เดียวกับที่ขอ
+ */
+export function verifyChallenge(challengeId: string, code: string, lineUserId?: string) {
   const c = challenges.get(challengeId);
   if (!c) return null;
   if (c.expiresAt <= Date.now() || c.attempts >= MAX_ATTEMPTS) {
@@ -66,17 +83,54 @@ export function verifyChallenge(challengeId: string, code: string): string | nul
   }
   c.attempts += 1;
   if (!c.patientId || !timingSafeEqual(Buffer.from(c.code), Buffer.from(code))) return null;
+  if (c.link?.lineUserId !== lineUserId) return null;
   challenges.delete(challengeId);
-  return c.patientId;
+  return { patientId: c.patientId, link: c.link };
 }
 
-const devLog = process.env.OTP_DEV_LOG === "true" && process.env.NODE_ENV !== "production";
+/** คำขอผูก LINE ที่ยังรออยู่ของผู้ป่วยกลุ่มนี้ ไว้แสดงใน dashboard แพทย์ */
+export function pendingLinkRequests(patientIds: Set<string>) {
+  const now = Date.now();
+  purge(now);
+  return [...challenges.values()]
+    .filter((c) => c.link && c.patientId && patientIds.has(c.patientId) && c.attempts < MAX_ATTEMPTS)
+    .map((c) => ({
+      patientId: c.patientId as string,
+      code: c.code,
+      ref: c.ref,
+      expiresAt: new Date(c.expiresAt).toISOString(),
+      lineName: c.link!.lineName,
+      linePicture: c.link!.linePicture,
+    }));
+}
+
+export type OtpChannel = "log" | "line";
+
+function configuredChannel(): OtpChannel | null {
+  // OTP_DEV_LOG=true เป็นชื่อเดิมของ OTP_CHANNEL=log
+  const name = process.env.OTP_CHANNEL || (process.env.OTP_DEV_LOG === "true" ? "log" : "");
+  if (name === "log" && process.env.NODE_ENV !== "production") return "log";
+  if (name === "line" && lineMessagingEnabled()) return "line";
+  if (name) console.error(`OTP_CHANNEL=${name} is not available; logins will answer 503`);
+  return null;
+}
+
+/** ตั้งใน .env · เปลี่ยนช่องทางได้โดยไม่ต้องแก้หน้าจอ (เพิ่ม "sms" ได้ในอนาคต) */
+export const otpChannel = configuredChannel();
 
 export function assertOtpDelivery() {
-  if (!devLog) throw new HttpError(503, "ยังไม่เปิดให้ส่งรหัส OTP กรุณาติดต่อคลินิก");
+  if (!otpChannel) throw new HttpError(503, "ยังไม่เปิดให้ส่งรหัส OTP กรุณาติดต่อคลินิก");
 }
 
-/** TODO: ส่ง SMS จริงเมื่อเลือกผู้ให้บริการแล้ว */
-export function deliverOtp(ref: string, code: string) {
-  console.log(`[dev only] OTP ref ${ref}: ${code}`);
+/**
+ * ไม่รอผลการส่ง: ถ้ารอ คำตอบของ HN ที่มีจริงจะช้ากว่า HN ที่ไม่มี แล้วเดาได้ว่าใครเป็นผู้ป่วย
+ * ผู้ป่วยที่ยังไม่ผูก LINE จะไม่ได้รับรหัส (ต้องไปผูกที่คลินิกก่อน)
+ */
+export function deliverOtp(to: { lineUserId: string | null }, ref: string, code: string) {
+  if (otpChannel === "log") {
+    console.log(`[dev only] OTP ref ${ref}: ${code}`);
+  } else if (otpChannel === "line" && to.lineUserId) {
+    const text = `รหัส OTP Glumate: ${code}\nRef: ${ref} · ใช้ได้ 5 นาที\nห้ามบอกรหัสนี้กับผู้อื่น รวมถึงเจ้าหน้าที่`;
+    pushText(to.lineUserId, text).catch((err: Error) => console.error("OTP push to LINE failed:", err.message));
+  }
 }
