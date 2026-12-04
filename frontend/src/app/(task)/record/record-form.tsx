@@ -13,7 +13,6 @@ import {
   primaryButtonClass,
 } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
-import { useAccount } from "@/lib/auth";
 import {
   cx,
   daysBetween,
@@ -97,7 +96,6 @@ function RecordFormBody() {
 
   const router = useRouter();
   const params = useSearchParams();
-  const demo = useAccount()?.demo;
   const book = useLogbook();
   const [now] = useState(() => new Date());
 
@@ -186,7 +184,6 @@ function RecordFormBody() {
           photo: fields.photo,
           note: fields.note.trim(),
         },
-        demo,
       );
       // This screen stays mounted: keep the stored photo, so saving again doesn't upload it twice.
       set("photo", saved.photo);
@@ -204,7 +201,7 @@ function RecordFormBody() {
     setSaving(true);
     setError("");
     try {
-      await removeReading(existing.id, demo);
+      await removeReading(existing.id);
       // This screen stays mounted: show an empty slot next time.
       setFields(fieldsFor({ ...book, readings: [] }, date, meal, testType, isToday));
       close();

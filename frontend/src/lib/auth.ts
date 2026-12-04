@@ -7,15 +7,13 @@
 import { use, useSyncExternalStore } from "react";
 import { ApiError, getMe, logout, toPatient, type Profile } from "./api";
 import type { Patient } from "./patient";
-import { claimDemoDb, clearDevice, getDemoAccount, setDemoAccount } from "./storage";
+import { clearDevice } from "./storage";
 
 export type Account = {
   id: string;
   hn: string;
   /** null = has not completed the register screen */
   patient: Patient | null;
-  /** from /dev: no backend session, so nothing is sent to the API */
-  demo?: boolean;
 };
 
 /** undefined = not loaded yet, null = signed out */
@@ -42,11 +40,8 @@ const fromProfile = (me: Profile): Account => ({
 });
 
 async function loadAccount() {
-  const demo = getDemoAccount();
-  if (demo) return set({ ...demo, id: "demo", demo: true });
   try {
     const me = await getMe();
-    claimDemoDb(me.id);
     set(fromProfile(me));
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) set(null);
@@ -56,8 +51,7 @@ async function loadAccount() {
 
 function load() {
   if (!loading) {
-    // Already set when coming from /dev.
-    loading = account === undefined ? loadAccount() : Promise.resolve();
+    loading = loadAccount();
     // Back/forward cache can bring back a page that still shows a signed-out patient's data.
     window.addEventListener("pageshow", (e) => {
       if (e.persisted) window.location.reload();
@@ -78,7 +72,7 @@ export function resetAccountLoad() {
 /** Re-checks the session. Keeps the current account when the backend can't be reached. */
 export async function refreshAccount() {
   const before = account;
-  if (!before || before.demo) return;
+  if (!before) return;
   try {
     const me = await getMe();
     if (account !== before) return; // saved or signed out meanwhile: this answer is stale
@@ -104,11 +98,6 @@ export function setProfile(me: Profile) {
   set(fromProfile(me));
 }
 
-export function startDemo(hn: string, patient: Patient | null) {
-  setDemoAccount({ hn, patient });
-  set({ id: "demo", hn, patient, demo: true });
-}
-
 /** The API said the session is over: screens redirect to /login. Keeps unsynced readings. */
 export const forgetAccount = () => set(null);
 
@@ -120,7 +109,7 @@ export function forgetDevice() {
 
 /** Ends the session, then wipes this device. Throws (and wipes nothing) if the backend can't be reached. */
 export async function signOut() {
-  if (!account?.demo) await logout();
+  await logout();
   clearDevice();
   // Full page load: drops everything held in memory, including forms on hidden screens.
   window.location.replace("/login");

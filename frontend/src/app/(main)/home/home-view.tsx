@@ -40,7 +40,7 @@ import {
 } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
-import { useDb } from "@/lib/use-storage";
+import { useMedsSeen } from "@/lib/use-storage";
 import { t } from "@/lib/i18n";
 
 /** How far back to look for forgotten entries, and how many to list. */
@@ -54,11 +54,11 @@ export function HomeView() {
     ),
   );
 
-  const { patient } = useRequirePatient();
+  const { id, patient } = useRequirePatient();
   const book = useLogbook();
   const prescriptions = usePrescriptions();
   const chat = useChat();
-  const db = useDb();
+  const medsSeen = useMedsSeen();
   const now = new Date(useNow(30_000));
 
   const today = toIsoDate(now);
@@ -113,7 +113,7 @@ export function HomeView() {
       title: t("คำสั่งยาใหม่จากคุณหมอ"),
       subtitle: formatShortDate(latestRx.prescribedAt),
       href: `/meds/${latestRx.id}`,
-      unread: !db.seen.meds || new Date(db.seen.meds) < latestRx.createdAt,
+      unread: medsSeen?.patientId !== id || new Date(medsSeen.at) < latestRx.createdAt,
     });
   }
   for (const m of missed.slice(0, MISSED_MAX_ROWS)) {

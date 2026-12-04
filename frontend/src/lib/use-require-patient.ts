@@ -18,5 +18,5 @@ export function useRequirePatient() {
 
   if (!account) redirect("/login");
   if (!account.patient) redirect("/register");
-  return { patient: account.patient };
+  return { id: account.id, patient: account.patient };
 }

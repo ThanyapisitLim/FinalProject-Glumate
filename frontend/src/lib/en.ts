@@ -214,7 +214,6 @@ export const EN: Record<string, string> = {
   บันทึกค่า: "Record",
   ปรับยา: "Medication changed",
   ดูรายละเอียด: "See details",
-  "รูป {n}": "{n} photos",
   "รูปที่ {n}": "Photo {n}",
   "ลบรูปที่ {n}": "Remove photo {n}",
   ข้อความใหม่: "New message",

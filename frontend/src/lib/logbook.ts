@@ -2,9 +2,8 @@
 
 /**
  * The patient's test plan, thresholds and readings, from /api/logbook. Memory only, like auth.ts.
- * Accounts picked in /dev use the fictional readings in `demoDb` instead.
  */
-import { use, useMemo, useSyncExternalStore } from "react";
+import { use, useSyncExternalStore } from "react";
 import {
   ApiError,
   deleteReading,
@@ -14,10 +13,7 @@ import {
   putReadingPhoto,
   type ApiReading,
 } from "./api";
-import { useAccount } from "./auth";
-import { deleteDemoReading, saveDemoReading, type Db } from "./db";
-import { DEFAULT_THRESHOLDS, type Meal, type TestType, type Threshold } from "./glucose";
-import { useDb } from "./use-storage";
+import type { Meal, TestType, Threshold } from "./glucose";
 import { t } from "./i18n";
 
 export type Reading = {
@@ -98,25 +94,16 @@ export async function refreshLogbook() {
   await fetchLogbook().catch(() => {});
 }
 
-const demoLogbook = (db: Db): Logbook => ({
-  plans: [{ effectiveFrom: db.scheduleStart, rotation: ["pre", "pp1h", "pp2h"] }],
-  thresholds: DEFAULT_THRESHOLDS,
-  readings: db.readings.map((r) => ({ ...r, photo: r.photo ?? null })),
-  registeredAt: null,
-});
-
 /** Suspends until loaded. Call after `useRequirePatient()`. */
 export function useLogbook(): Logbook {
-  const demo = useAccount()?.demo;
-  const db = useDb();
-  if (!demo) use(load());
-  const real = useSyncExternalStore(
+  use(load());
+  const book = useSyncExternalStore(
     subscribe,
     () => logbook,
     () => undefined,
   );
-  const fictional = useMemo(() => demoLogbook(db), [db]);
-  return demo || !real ? fictional : real;
+  if (!book) throw new Error("logbook not loaded");
+  return book;
 }
 
 export function findReading(book: Logbook, date: string, meal: Meal, testType: TestType) {
@@ -134,8 +121,7 @@ export class PhotoError extends Error {}
  * Adds a reading, replacing any existing one for the same day + meal + test type.
  * The value is saved first: a failed photo throws PhotoError but never loses the value.
  */
-export async function saveReading(input: Omit<Reading, "id">, demo?: boolean): Promise<Reading> {
-  if (demo) return saveDemoReading(input);
+export async function saveReading(input: Omit<Reading, "id">): Promise<Reading> {
   const { photo, ...fields } = input;
   let saved = fromApi(await putReading(fields));
   replace(saved);
@@ -151,8 +137,7 @@ export async function saveReading(input: Omit<Reading, "id">, demo?: boolean): P
 }
 
 /** Deletes a reading and its photo for good; the slot becomes empty again. */
-export async function removeReading(id: string, demo?: boolean) {
-  if (demo) return deleteDemoReading(id);
+export async function removeReading(id: string) {
   try {
     await deleteReading(id);
   } catch (e) {

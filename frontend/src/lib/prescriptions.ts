@@ -2,12 +2,10 @@
 
 /**
  * The patient's prescriptions, from /api/prescriptions. Memory only, like auth.ts.
- * Accounts picked in /dev see the fictional ones below (handoff §9).
  */
-import { use, useEffect, useMemo, useSyncExternalStore } from "react";
+import { use, useEffect, useSyncExternalStore } from "react";
 import { getPrescriptions } from "./api";
-import { useAccount } from "./auth";
-import { addDays, fromIsoDate, startOfDay } from "./format";
+import { fromIsoDate } from "./format";
 
 export type PrescriptionItem = {
   insulin: string;
@@ -31,47 +29,6 @@ export type Prescription = {
   items: PrescriptionItem[];
   note: string;
 };
-
-const HUMULIN_N = { insulin: "Humulin N", kind: "NPH · ออกฤทธิ์ปานกลาง", injectTime: "ก่อนนอน 21:00", injectSite: "หน้าท้อง" };
-const ACTRAPID = { insulin: "Actrapid", kind: "Regular insulin · ออกฤทธิ์สั้น", injectTime: "ก่อนอาหารเช้า 07:00", injectSite: "หน้าท้อง" };
-
-/** Dates are relative to today so the demo always looks current. */
-function demoPrescriptions(): Prescription[] {
-  const today = startOfDay(new Date());
-  const list: Omit<Prescription, "createdAt">[] = [
-    {
-      id: "rx-3",
-      doctor: "พญ.ศิริพร",
-      prescribedAt: addDays(today, -2),
-      effectiveFrom: today,
-      items: [
-        { ...HUMULIN_N, doseUnits: 10 },
-        { ...ACTRAPID, doseUnits: 4 },
-      ],
-      note: "ฉีดก่อนนอนทุกคืน เวลาเดิม",
-    },
-    {
-      id: "rx-2",
-      doctor: "พญ.ศิริพร",
-      prescribedAt: addDays(today, -21),
-      effectiveFrom: addDays(today, -20),
-      items: [
-        { ...HUMULIN_N, doseUnits: 8 },
-        { ...ACTRAPID, doseUnits: 4 },
-      ],
-      note: "เพิ่มยาก่อนอาหารเช้า",
-    },
-    {
-      id: "rx-1",
-      doctor: "พญ.ศิริพร",
-      prescribedAt: addDays(today, -35),
-      effectiveFrom: addDays(today, -34),
-      items: [{ ...HUMULIN_N, doseUnits: 8 }],
-      note: "เริ่มฉีดอินซูลินก่อนนอน",
-    },
-  ];
-  return list.map((rx) => ({ ...rx, createdAt: rx.prescribedAt }));
-}
 
 let prescriptions: Prescription[] | undefined;
 let loading: Promise<void> | undefined;
@@ -107,19 +64,17 @@ export function resetPrescriptionsLoad() {
  * Call after `useRequirePatient()`.
  */
 export function usePrescriptions(): Prescription[] {
-  const demo = useAccount()?.demo;
-  if (!demo) use(load());
-  const real = useSyncExternalStore(
+  use(load());
+  const current = useSyncExternalStore(
     subscribe,
     () => prescriptions,
     () => undefined,
   );
-  const fictional = useMemo(() => (demo ? demoPrescriptions() : []), [demo]);
 
   useEffect(() => {
     // Keep what is on screen when the backend can't be reached.
-    if (!demo) fetchPrescriptions().catch(() => {});
-  }, [demo]);
+    fetchPrescriptions().catch(() => {});
+  }, []);
 
-  return demo ? fictional : (real ?? []);
+  return current ?? [];
 }

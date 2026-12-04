@@ -5,9 +5,7 @@ import { Fragment, use, useEffect, type ReactNode } from "react";
 import { browser } from "react-dom";
 import { ChevronLeftIcon, PlusIcon, SyringeIcon } from "@/components/icons";
 import { primaryButtonClass } from "@/components/ui";
-import { useAccount } from "@/lib/auth";
-import { markChatRead, refreshChat, useChat, type Doctor } from "@/lib/chat";
-import type { ChatMessage } from "@/lib/db";
+import { markChatRead, refreshChat, useChat, type ChatMessage, type Doctor } from "@/lib/chat";
 import {
   cx,
   formatDayLabel,
@@ -15,7 +13,6 @@ import {
   startOfDay,
   toIsoDate,
 } from "@/lib/format";
-import { usePrescriptions } from "@/lib/prescriptions";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { t } from "@/lib/i18n";
@@ -27,17 +24,11 @@ const WIDTH = "mx-auto w-full max-w-[720px]";
 export function ChatView() {
   use(browser("The chat is loaded in the browser and kept in memory."));
   useRequirePatient();
-  const demo = useAccount()?.demo;
-  const prescriptions = usePrescriptions();
   const chat = useChat();
   const now = new Date(useNow(30_000));
 
-  // Demo chat: hide its "ปรับยา" card when that order isn't one of this patient's.
-  const items: ChatMessage[] = demo
-    ? chat.messages.filter(
-        (m) => m.sender !== "system" || prescriptions.some((rx) => rx.id === m.prescriptionId),
-      )
-    : [...chat.messages];
+  // Oldest first, as the API sends them.
+  const items = chat.messages;
   // Show a date pill before the first item of each day.
   const rows = items.map((item, i) => ({
     item,
@@ -50,15 +41,14 @@ export function ChatView() {
 
   // Screens stay mounted while hidden, but effects only run while the chat is on screen.
   useEffect(() => {
-    if (chat.unread) markChatRead(demo);
-  }, [chat.unread, demo]);
+    if (chat.unread) markChatRead();
+  }, [chat.unread]);
 
   // useChat() refreshes when the chat opens; keep checking while it stays open.
   useEffect(() => {
-    if (demo) return;
     const timer = setInterval(refreshChat, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [demo]);
+  }, []);
 
   // Keep the newest message in view when the list grows.
   useEffect(() => {
@@ -156,7 +146,6 @@ function renderItem(item: ChatMessage, doctor: Doctor) {
     );
   }
 
-  const photoCount = item.photos.length || item.photoCount || 0;
   return (
     <div className="flex items-end justify-end gap-2 pl-2 min-[360px]:pl-6">
       <span className="flex shrink-0 flex-col items-end pb-1 text-[12px] text-muted">
@@ -179,9 +168,9 @@ function renderItem(item: ChatMessage, doctor: Doctor) {
                 key={i}
                 className="aspect-square overflow-hidden rounded-[12px] bg-white/50"
               >
-                {/* Sent photos open full size; demo photos are data URLs, which can't open in a tab. */}
+                {/* Opens the photo full size. */}
                 <a
-                  href={src.startsWith("/api/") ? src : undefined}
+                  href={src}
                   target="_blank"
                   rel="noopener"
                   className="block size-full"
@@ -196,12 +185,6 @@ function renderItem(item: ChatMessage, doctor: Doctor) {
               </li>
             ))}
           </ul>
-        ) : photoCount ? (
-          <p className="mt-2.5">
-            <span className="inline-block rounded-[10px] bg-white/55 px-3 py-1.5 text-[14px] text-body">
-              {t("รูป {n}", { n: photoCount })}
-            </span>
-          </p>
         ) : null}
       </div>
     </div>

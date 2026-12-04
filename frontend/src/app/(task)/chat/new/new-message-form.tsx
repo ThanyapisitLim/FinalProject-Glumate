@@ -13,7 +13,6 @@ import {
   primaryButtonClass,
 } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
-import { useAccount } from "@/lib/auth";
 import { sendChatMessage } from "@/lib/chat";
 import { cx } from "@/lib/format";
 import { fileToThumbnail } from "@/lib/image";
@@ -30,7 +29,6 @@ const WIDTH = "max-w-[640px]";
 export function NewMessageForm() {
   use(browser("Drafts and photos stay on this device until sent."));
   useRequirePatient();
-  const demo = useAccount()?.demo;
 
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -64,7 +62,7 @@ export function NewMessageForm() {
     setSending(true);
     setError("");
     try {
-      await sendChatMessage({ subject: subject.trim(), body: body.trim(), photos }, demo);
+      await sendChatMessage({ subject: subject.trim(), body: body.trim(), photos });
     } catch (err) {
       // The draft stays so the patient can try again.
       setError(errorMessage(err));

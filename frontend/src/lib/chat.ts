@@ -2,14 +2,36 @@
 
 /**
  * Chat with the doctor, from /api/messages. Memory only, like auth.ts.
- * Accounts picked in /dev use the fictional chat in `demoDb` instead.
  */
-import { use, useEffect, useMemo, useSyncExternalStore } from "react";
+import { use, useEffect, useSyncExternalStore } from "react";
 import { getMessages, markMessagesRead, sendMessage, type ApiMessage } from "./api";
-import { useAccount } from "./auth";
-import { hasUnreadChat, markSeen, parseDb, sendPatientMessage, type ChatMessage } from "./db";
-import { DEMO_DB_KEY, getDemoAccount } from "./storage";
-import { useDb, useStorageItem } from "./use-storage";
+
+export type ChatMessage =
+  | {
+      id: string;
+      sender: "patient";
+      /** ISO timestamp */
+      at: string;
+      subject: string;
+      body: string;
+      /** image URLs */
+      photos: string[];
+      /** when the doctor read it */
+      readAt: string | null;
+    }
+  | { id: string; sender: "doctor"; at: string; body: string; readAt: string | null }
+  | {
+      id: string;
+      sender: "system";
+      kind: "med_update";
+      at: string;
+      prescriptionId: string;
+      /** e.g. "Humulin N ก่อนนอน" */
+      title: string;
+      dose: number;
+      /** other insulins in the same prescription */
+      more: number;
+    };
 
 export type Doctor = { name: string; initials: string };
 export type Chat = {
@@ -19,8 +41,6 @@ export type Chat = {
   /** the doctor wrote something the patient hasn't opened yet */
   unread: boolean;
 };
-
-const DEMO_DOCTOR: Doctor = { name: "พญ.ศิริพร", initials: "พญ." };
 
 let chat: Chat | undefined;
 let loading: Promise<void> | undefined;
@@ -99,42 +119,33 @@ export async function refreshChat() {
 
 /** Suspends until loaded and checks for new replies on every visit. Call after `useRequirePatient()`. */
 export function useChat(): Chat {
-  const demo = useAccount()?.demo;
-  const db = useDb();
-  if (!demo) use(load());
-  const real = useSyncExternalStore(
+  use(load());
+  const current = useSyncExternalStore(
     subscribe,
     () => chat,
     () => undefined,
   );
-  const fictional = useMemo(
-    () => ({ doctor: DEMO_DOCTOR, messages: db.messages, unread: hasUnreadChat(db) }),
-    [db],
-  );
 
   useEffect(() => {
-    if (!demo) refreshChat();
-  }, [demo]);
+    refreshChat();
+  }, []);
 
-  return demo || !real ? fictional : real;
+  if (!current) throw new Error("chat not loaded");
+  return current;
 }
 
 /** For the tab bar: never suspends, and stays false until a screen has loaded the chat. */
 export function useChatUnread() {
-  const real = useSyncExternalStore(
+  const current = useSyncExternalStore(
     subscribe,
     () => chat,
     () => undefined,
   );
-  const raw = useStorageItem(DEMO_DB_KEY);
-  if (real) return real.unread;
-  const db = raw ? parseDb(raw) : null;
-  return !!db && !!getDemoAccount() && hasUnreadChat(db);
+  return !!current?.unread;
 }
 
 /** The patient opened the chat: the doctor's replies count as read. */
-export async function markChatRead(demo?: boolean) {
-  if (demo) return markSeen("chat");
+export async function markChatRead() {
   if (!chat?.unread) return;
   const at = new Date().toISOString();
   set(
@@ -146,11 +157,7 @@ export async function markChatRead(demo?: boolean) {
 }
 
 /** `photos` are JPEG data URLs. Throws ApiError; nothing is saved then. */
-export async function sendChatMessage(
-  input: { subject: string; body: string; photos: string[] },
-  demo?: boolean,
-) {
-  if (demo) return sendPatientMessage(input);
+export async function sendChatMessage(input: { subject: string; body: string; photos: string[] }) {
   const form = new FormData();
   form.append("subject", input.subject);
   form.append("body", input.body);

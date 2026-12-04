@@ -8,7 +8,7 @@ import { ChevronLeftIcon } from "@/components/icons";
 import { FormError, primaryButtonClass } from "@/components/ui";
 import { errorMessage, requestOtp, verifyOtp } from "@/lib/api";
 import { cx, maskPhone, onlyDigits } from "@/lib/format";
-import { clearDemoAccount, clearPendingLogin, setPendingLogin } from "@/lib/storage";
+import { clearPendingLogin, setPendingLogin } from "@/lib/storage";
 import { useNow } from "@/lib/use-now";
 import { usePendingLogin } from "@/lib/use-storage";
 import { t } from "@/lib/i18n";
@@ -65,7 +65,6 @@ export function OtpForm() {
     setError("");
     try {
       const me = await verifyOtp(pending.challengeId, code);
-      clearDemoAccount();
       clearPendingLogin();
       // Full page load on purpose: screens stay mounted across client navigations, and a form
       // still holding the previous patient's data could be saved to this one.

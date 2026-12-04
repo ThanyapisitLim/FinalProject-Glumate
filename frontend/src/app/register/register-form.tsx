@@ -40,7 +40,7 @@ import {
   currentGestationalAge,
   type Patient,
 } from "@/lib/patient";
-import { forgetAccount, setProfile, startDemo, useAccount } from "@/lib/auth";
+import { forgetAccount, setProfile, useAccount } from "@/lib/auth";
 import { useNow } from "@/lib/use-now";
 import { t } from "@/lib/i18n";
 
@@ -141,16 +141,10 @@ export function RegisterForm() {
     try {
       const at = new Date();
       const input = toProfileInput(form, initial, at);
-      let saved: Patient;
-      if (account.demo) {
-        saved = toPatient({ ...input, hn: account.hn, consentAt: at.toISOString() });
-        startDemo(account.hn, saved);
-      } else {
-        const me = await saveMe(input);
-        saved = toPatient(me);
-        setProfile(me);
-        refreshLogbook(); // the test plan may follow the diagnosis date
-      }
+      const me = await saveMe(input);
+      const saved = toPatient(me);
+      setProfile(me);
+      refreshLogbook(); // the test plan may follow the diagnosis date
       // This screen stays mounted between visits: show what was actually stored next time.
       const next = initialState(saved, at);
       setInitial(next);

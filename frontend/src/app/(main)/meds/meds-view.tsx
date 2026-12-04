@@ -5,21 +5,21 @@ import { use, useEffect } from "react";
 import { browser } from "react-dom";
 import { ChevronRightIcon, SyringeIcon } from "@/components/icons";
 import { CONTENT_WIDTH } from "@/components/ui";
-import { markSeen } from "@/lib/db";
 import { cx, formatDateYear } from "@/lib/format";
 import { usePrescriptions } from "@/lib/prescriptions";
+import { setMedsSeen } from "@/lib/storage";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { t } from "@/lib/i18n";
 
 export function MedsView() {
   use(browser("Prescriptions are loaded in the browser and kept in memory."));
-  useRequirePatient();
+  const { id } = useRequirePatient();
   // Newest first, no comparison with the previous order and no "injected" tracking (handoff §5 page 8).
   const prescriptions = usePrescriptions();
 
   useEffect(() => {
-    markSeen("meds");
-  }, []);
+    setMedsSeen(id);
+  }, [id]);
 
   return (
     <div

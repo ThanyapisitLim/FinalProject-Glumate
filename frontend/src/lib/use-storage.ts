@@ -1,21 +1,13 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { loadDb, parseDb } from "./db";
-import { DEMO_DB_KEY, KEYS, subscribeStorage, type PendingLogin } from "./storage";
+import { KEYS, subscribeStorage, type MedsSeen, type PendingLogin } from "./storage";
 
-/**
- * Raw localStorage value that re-renders on change. Strings compare by value, so the snapshot is stable.
+/*
  * Screens stay mounted across navigations (Cache Components keeps them in <Activity>),
- * so they must subscribe rather than read storage once.
+ * so they must subscribe rather than read storage once. Strings compare by value, so the
+ * snapshots are stable.
  */
-export function useStorageItem(key: string) {
-  return useSyncExternalStore(
-    subscribeStorage,
-    () => localStorage.getItem(key),
-    () => null,
-  );
-}
 
 function parse<T>(raw: string | null): T | null {
   if (!raw) return null;
@@ -35,8 +27,11 @@ export function usePendingLogin() {
   return useMemo(() => parse<PendingLogin>(raw), [raw]);
 }
 
-/** The demo data store; seeds itself on first use. */
-export function useDb() {
-  const raw = useStorageItem(DEMO_DB_KEY);
-  return useMemo(() => parseDb(raw) ?? loadDb(), [raw]);
+export function useMedsSeen() {
+  const raw = useSyncExternalStore(
+    subscribeStorage,
+    () => localStorage.getItem(KEYS.medsSeen),
+    () => null,
+  );
+  return useMemo(() => parse<MedsSeen>(raw), [raw]);
 }
