@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import { browser } from "react-dom";
 import { ChevronLeftIcon } from "@/components/icons";
+import { OTP_LENGTH, OtpInput } from "@/components/otp-input";
 import { FormError, primaryButtonClass } from "@/components/ui";
 import { errorMessage, requestOtp, verifyOtp } from "@/lib/api";
-import { cx, maskPhone, onlyDigits } from "@/lib/format";
+import { maskPhone } from "@/lib/format";
 import { clearPendingLogin, setPendingLogin } from "@/lib/storage";
 import { useNow } from "@/lib/use-now";
 import { usePendingLogin } from "@/lib/use-storage";
 import { t } from "@/lib/i18n";
 
-const OTP_LENGTH = 6;
 const RESEND_AFTER_SECONDS = 60;
 
 export function OtpForm() {
@@ -22,12 +22,6 @@ export function OtpForm() {
   const inputRef = useRef<HTMLInputElement>(null);
   const pending = usePendingLogin();
   const [code, setCode] = useState("");
-  const [focused, setFocused] = useState(false);
-
-  // autoFocus doesn't fire reliably when the boundary reveals after client navigation.
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const now = useNow(1000);
@@ -48,8 +42,13 @@ export function OtpForm() {
     setSubmitting(true);
     setError("");
     try {
-      const otp = await requestOtp(pending.hn, pending.phone);
-      setPendingLogin({ ...pending, ...otp, sentAt: Date.now() });
+      const res = await requestOtp(pending.hn, pending.phone);
+      if (res.next === "line") {
+        // The clinic unlinked LINE meanwhile: start the first-time link.
+        window.location.replace("/login");
+        return;
+      }
+      setPendingLogin({ ...pending, challengeId: res.challengeId, ref: res.ref, channel: res.channel, sentAt: Date.now() });
       setCode("");
     } catch (err) {
       setError(errorMessage(err));
@@ -77,8 +76,6 @@ export function OtpForm() {
     }
   }
 
-  const activeIndex = Math.min(code.length, OTP_LENGTH - 1);
-
   return (
     <form
       onSubmit={handleSubmit}
@@ -93,42 +90,16 @@ export function OtpForm() {
       </Link>
 
       <h1 className="mt-8 text-[30px] font-bold text-ink md:mt-6 md:text-[28px]">{t("กรอกรหัส OTP")}</h1>
-      <p className="mt-2 text-[16px] text-body">
-        {t("ส่งไปที่")} <strong className="font-bold text-ink">{maskPhone(pending.phone)}</strong>
-      </p>
+      {pending.channel === "line" ? (
+        <p className="mt-2 text-[16px] text-body">{t("ส่งรหัสไปที่ LINE ที่เชื่อมไว้แล้ว")}</p>
+      ) : (
+        <p className="mt-2 text-[16px] text-body">
+          {t("ส่งไปที่")} <strong className="font-bold text-ink">{maskPhone(pending.phone)}</strong>
+        </p>
+      )}
 
-      <div className="relative mt-8">
-        <div className="grid grid-cols-6 gap-2.5" aria-hidden="true">
-          {Array.from({ length: OTP_LENGTH }, (_, i) => {
-            const digit = code[i];
-            const isActive = focused && i === activeIndex && code.length < OTP_LENGTH;
-            return (
-              <div
-                key={i}
-                className={cx(
-                  "flex h-[58px] items-center justify-center rounded-[14px] border-[1.5px] text-[26px] font-bold text-ink transition",
-                  digit ? "border-accent bg-tint-1" : "border-line bg-surface",
-                  isActive && "border-accent ring-[3px] ring-accent/15",
-                )}
-              >
-                {digit}
-              </div>
-            );
-          })}
-        </div>
-        <input
-          ref={inputRef}
-          value={code}
-          onChange={(e) => setCode(onlyDigits(e.target.value).slice(0, OTP_LENGTH))}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={OTP_LENGTH}
-          autoFocus
-          aria-label={t("รหัส OTP 6 หลัก")}
-          className="absolute inset-0 h-full w-full cursor-text text-base opacity-0"
-        />
+      <div className="mt-8">
+        <OtpInput value={code} onChange={setCode} inputRef={inputRef} />
       </div>
       <p className="mt-3 text-[14px] text-muted">Ref: {pending.ref}</p>
 
@@ -150,6 +121,12 @@ export function OtpForm() {
           </button>
         )}
       </div>
+
+      {pending.channel === "line" ? (
+        <p className="mt-4 text-[14px] text-muted">
+          {t("ไม่ได้รับรหัส? ตรวจว่ายังเป็นเพื่อนกับ Glumate ใน LINE และไม่ได้บล็อกไว้")}
+        </p>
+      ) : null}
 
       <div className="mt-auto pt-12 md:pt-10">
         <FormError message={error} />

@@ -6,7 +6,7 @@ import { useT } from "@/components/t";
 import { FormError, Label, TextInput, primaryButtonClass } from "@/components/ui";
 import { errorMessage, requestOtp } from "@/lib/api";
 import { formatPhone, onlyDigits } from "@/lib/format";
-import { setPendingLogin } from "@/lib/storage";
+import { setPendingLink, setPendingLogin } from "@/lib/storage";
 
 export function LoginForm() {
   const t = useT();
@@ -25,8 +25,16 @@ export function LoginForm() {
     setSubmitting(true);
     setError("");
     try {
-      const otp = await requestOtp(hn.trim(), phoneDigits);
-      setPendingLogin({ hn: hn.trim(), phone: phoneDigits, ...otp, sentAt: Date.now() });
+      const res = await requestOtp(hn.trim(), phoneDigits);
+      if (res.next === "line") {
+        // First time: link LINE, then the doctor gives the code. A full page load: LINE sends the browser back.
+        setPendingLink({ hn: hn.trim(), phone: phoneDigits });
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- an API route that redirects to LINE, not a page
+        window.location.assign("/api/line/login");
+        return;
+      }
+      const { challengeId, ref, channel } = res;
+      setPendingLogin({ hn: hn.trim(), phone: phoneDigits, challengeId, ref, channel, sentAt: Date.now() });
       router.push("/otp");
     } catch (err) {
       setError(errorMessage(err));
@@ -77,6 +85,9 @@ export function LoginForm() {
           {t("ขอรหัส OTP")}
         </button>
         <p className="mt-5 text-center text-[14px] text-muted">
+          {t("ครั้งแรกจะให้เชื่อม LINE และขอรหัสจากคุณหมอที่คลินิก")}
+        </p>
+        <p className="mt-2 text-center text-[14px] text-muted">
           {t("เข้าใช้งานไม่ได้? ติดต่อคลินิกฝากครรภ์")}
         </p>
       </div>

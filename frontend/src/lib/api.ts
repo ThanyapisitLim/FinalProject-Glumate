@@ -30,7 +30,12 @@ export type Profile = ProfileInput & {
   consentAt: string | null;
   /** null = has not completed the register screen */
   registeredAt: string | null;
+  /** null = no LINE account linked yet (done at the clinic) */
+  lineLinkedAt: string | null;
 };
+
+/** Where login codes go, set on the backend (OTP_CHANNEL). "log" = the backend terminal, in development. */
+export type OtpChannel = "log" | "line";
 
 export class ApiError extends Error {
   constructor(
@@ -43,7 +48,7 @@ export class ApiError extends Error {
 
 const isRaw = (body: unknown): body is Blob | FormData => body instanceof Blob || body instanceof FormData;
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
@@ -60,12 +65,23 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+/** "line": this HN hasn't linked LINE yet, so go link it (the code shows on the doctor's dashboard). */
 export const requestOtp = (hn: string, phone: string) =>
-  request<{ challengeId: string; ref: string }>("POST", "/auth/request-otp", { hn, phone });
+  request<
+    { next: "line" } | { next: "otp"; challengeId: string; ref: string; channel: OtpChannel | null }
+  >("POST", "/auth/request-otp", { hn, phone });
 export const verifyOtp = (challengeId: string, code: string) =>
   request<Profile>("POST", "/auth/verify-otp", { challengeId, code });
 export const logout = () => request<null>("POST", "/auth/logout");
 export const getMe = () => request<Profile>("GET", "/me");
+
+/** Linking LINE at the clinic: the code shows on the doctor's dashboard. See backend controller/line.ts. */
+export const getLinkStatus = () =>
+  request<{ available: boolean; line: { name: string; picture: string | null } | null }>("GET", "/link");
+export const requestLink = (hn: string, phone: string) =>
+  request<{ challengeId: string; ref: string }>("POST", "/link/request", { hn, phone });
+export const verifyLink = (challengeId: string, code: string) =>
+  request<Profile>("POST", "/link/verify", { challengeId, code });
 export const saveMe = (input: ProfileInput) =>
   request<Profile>("PUT", "/me", { ...input, consent: true });
 
