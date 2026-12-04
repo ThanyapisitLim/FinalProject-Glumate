@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
+import { TitleTranslator } from "@/components/title-translator";
+import { PREFS_SCRIPT } from "@/lib/prefs";
 import "./globals.css";
 
 const plexThai = IBM_Plex_Sans_Thai({
@@ -31,8 +33,15 @@ export const viewport: Viewport = {
  */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="th" className={`${plexThai.variable} h-full antialiased`}>
-      <body className="flex min-h-dvh flex-col bg-bg font-sans">{children}</body>
+    // PREFS_SCRIPT sets lang before React hydrates.
+    <html lang="th" className={`${plexThai.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: PREFS_SCRIPT }} />
+      </head>
+      <body className="flex min-h-dvh flex-col bg-bg font-sans">
+        <TitleTranslator />
+        {children}
+      </body>
     </html>
   );
 }

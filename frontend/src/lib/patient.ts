@@ -1,25 +1,26 @@
 import { daysBetween } from "./format";
+import { t } from "./i18n";
 
 export const DIABETES_TYPES = [
-  { value: "gdm_a1", label: "GDM A1 · คุมด้วยอาหาร" },
-  { value: "gdm_a2", label: "GDM A2 · ใช้ยาร่วมด้วย" },
-  { value: "type1", label: "เบาหวานชนิดที่ 1 (เป็นก่อนตั้งครรภ์)" },
-  { value: "type2", label: "เบาหวานชนิดที่ 2 (เป็นก่อนตั้งครรภ์)" },
+  { value: "gdm_a1", label: t("GDM A1 · คุมด้วยอาหาร") },
+  { value: "gdm_a2", label: t("GDM A2 · ใช้ยาร่วมด้วย") },
+  { value: "type1", label: t("เบาหวานชนิดที่ 1 (เป็นก่อนตั้งครรภ์)") },
+  { value: "type2", label: t("เบาหวานชนิดที่ 2 (เป็นก่อนตั้งครรภ์)") },
 ] as const;
 
 export const COMORBIDITIES = [
-  { value: "hypertension", label: "ความดันโลหิตสูง" },
-  { value: "thyroid", label: "โรคไทรอยด์" },
-  { value: "dyslipidemia", label: "ไขมันในเลือดสูง" },
+  { value: "hypertension", label: t("ความดันโลหิตสูง") },
+  { value: "thyroid", label: t("โรคไทรอยด์") },
+  { value: "dyslipidemia", label: t("ไขมันในเลือดสูง") },
   { value: "pcos", label: "PCOS" },
-  { value: "other", label: "อื่น ๆ" },
+  { value: "other", label: t("อื่น ๆ") },
 ] as const;
 
 export const TREATMENT_PLANS = [
-  { value: "diet", label: "ควบคุมอาหาร" },
-  { value: "exercise", label: "ออกกำลังกาย" },
-  { value: "insulin", label: "ฉีดอินซูลิน" },
-  { value: "metformin", label: "ยาเม็ด Metformin" },
+  { value: "diet", label: t("ควบคุมอาหาร") },
+  { value: "exercise", label: t("ออกกำลังกาย") },
+  { value: "insulin", label: t("ฉีดอินซูลิน") },
+  { value: "metformin", label: t("ยาเม็ด Metformin") },
 ] as const;
 
 export type DiabetesType = (typeof DIABETES_TYPES)[number]["value"];

@@ -8,6 +8,7 @@ import { CONTENT_WIDTH } from "@/components/ui";
 import { cx, formatDateYear } from "@/lib/format";
 import { usePrescriptions } from "@/lib/prescriptions";
 import { useRequirePatient } from "@/lib/use-require-patient";
+import { t } from "@/lib/i18n";
 
 export function PrescriptionDetail({ params }: { params: Promise<{ id: string }> }) {
   use(browser("Prescriptions are loaded in the browser and kept in memory."));
@@ -18,9 +19,9 @@ export function PrescriptionDetail({ params }: { params: Promise<{ id: string }>
   if (!rx) {
     return (
       <div className={cx(CONTENT_WIDTH, "px-4 pt-16 text-center md:px-8")}>
-        <p className="text-[17px] font-semibold text-ink">ไม่พบคำสั่งยานี้</p>
+        <p className="text-[17px] font-semibold text-ink">{t("ไม่พบคำสั่งยานี้")}</p>
         <Link href="/meds" className="mt-4 inline-block font-semibold text-accent underline-offset-4 hover:underline">
-          กลับไปหน้ายา
+          {t("กลับไปหน้ายา")}
         </Link>
       </div>
     );
@@ -32,12 +33,12 @@ export function PrescriptionDetail({ params }: { params: Promise<{ id: string }>
         <div className={cx(CONTENT_WIDTH, "px-4 md:px-8")}>
           <Link
             href="/meds"
-            aria-label="กลับไปหน้ายา"
+            aria-label={t("กลับไปหน้ายา")}
             className="-ml-2 grid size-11 place-items-center rounded-full text-on-primary hover:bg-white/40"
           >
             <ChevronLeftIcon size={24} strokeWidth={2.2} />
           </Link>
-          <p className="mt-3 px-1 text-[15px] text-on-primary/80">คำสั่งยา · {rx.doctor}</p>
+          <p className="mt-3 px-1 text-[15px] text-on-primary/80">{t("คำสั่งยา")} · {rx.doctor}</p>
           <h1 className="px-1 text-[30px] font-bold text-on-primary md:text-[34px]">
             {formatDateYear(rx.prescribedAt)}
           </h1>
@@ -55,28 +56,28 @@ export function PrescriptionDetail({ params }: { params: Promise<{ id: string }>
                 </div>
                 <p className="shrink-0 leading-none text-accent">
                   <span className="text-[40px] font-bold">{item.doseUnits}</span>
-                  <span className="ml-1.5 text-[16px] font-semibold">ยูนิต</span>
+                  <span className="ml-1.5 text-[16px] font-semibold">{t("ยูนิต")}</span>
                 </p>
               </div>
               <dl className="mt-4 divide-y divide-divider">
-                <Row label="เวลาที่ต้องฉีด" value={item.injectTime} />
-                <Row label="ตำแหน่งฉีด" value={item.injectSite || "–"} />
+                <Row label={t("เวลาที่ต้องฉีด")} value={item.injectTime} />
+                <Row label={t("ตำแหน่งฉีด")} value={item.injectSite || "–"} />
               </dl>
             </li>
           ))}
         </ul>
 
         <dl className="divide-y divide-divider rounded-[22px] bg-surface px-5 shadow-card md:rounded-[24px] md:px-6">
-          <Row label="แพทย์ปรับขนาดยา" value={formatDateYear(rx.prescribedAt)} />
+          <Row label={t("แพทย์ปรับขนาดยา")} value={formatDateYear(rx.prescribedAt)} />
           <Row
-            label="เริ่มใช้แผนการรักษา"
+            label={t("เริ่มใช้แผนการรักษา")}
             value={<span className="text-accent">{formatDateYear(rx.effectiveFrom)}</span>}
           />
         </dl>
 
         {rx.note ? (
           <p className="rounded-[20px] bg-tint-3 px-5 py-4 text-[16px] text-body">
-            <strong className="font-bold text-ink">หมายเหตุ:</strong> {rx.note}
+            <strong className="font-bold text-ink">{t("หมายเหตุ:")}</strong> {rx.note}
           </p>
         ) : null}
       </div>

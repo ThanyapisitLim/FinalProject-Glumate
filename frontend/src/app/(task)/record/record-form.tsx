@@ -39,12 +39,13 @@ import { fileToThumbnail } from "@/lib/image";
 import { PhotoError, findReading, removeReading, saveReading, useLogbook, type Logbook } from "@/lib/logbook";
 import { dueTime, scheduledTestType } from "@/lib/schedule";
 import { useRequirePatient } from "@/lib/use-require-patient";
+import { t } from "@/lib/i18n";
 
 const TEST_TYPES: TestType[] = ["pre", "pp1h", "pp2h"];
 const TEST_SHORT: Record<TestType, string> = {
-  pre: "ก่อนอาหาร",
-  pp1h: "หลัง 1 ชม.",
-  pp2h: "หลัง 2 ชม.",
+  pre: t("ก่อนอาหาร"),
+  pp1h: t("หลัง 1 ชม."),
+  pp2h: t("หลัง 2 ชม."),
 };
 const MIN_VALUE = 20;
 const MAX_VALUE = 600;
@@ -161,7 +162,7 @@ function RecordFormBody() {
     try {
       set("photo", await fileToThumbnail(files[0]));
     } catch {
-      setError("เปิดรูปนี้ไม่ได้ กรุณาลองรูปอื่น");
+      setError(t("เปิดรูปนี้ไม่ได้ กรุณาลองรูปอื่น"));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -198,8 +199,8 @@ function RecordFormBody() {
 
   async function handleDelete() {
     if (!existing || busy || saving) return;
-    const slot = `${formatShortDate(day)} มื้อ${MEAL_LABEL[meal]} ${TEST_TYPE_LABEL[testType]}`;
-    if (!window.confirm(`ลบค่า ${existing.value} (${slot})? ลบแล้วกู้คืนไม่ได้`)) return;
+    const slot = `${formatShortDate(day)} ${t("มื้อ{meal}", { meal: MEAL_LABEL[meal] })} ${TEST_TYPE_LABEL[testType]}`;
+    if (!window.confirm(t("ลบค่า {value} ({slot})? ลบแล้วกู้คืนไม่ได้", { value: existing.value, slot }))) return;
     setSaving(true);
     setError("");
     try {
@@ -218,12 +219,12 @@ function RecordFormBody() {
       <header className="sticky top-0 z-10 border-b land:static border-divider bg-surface px-4 pt-[calc(12px+env(safe-area-inset-top))] pb-3 md:px-8 md:pt-[calc(20px+env(safe-area-inset-top))] md:pb-4">
         <div className="mx-auto flex max-w-[640px] items-center justify-between gap-2">
           <h1 className="text-[22px] font-bold text-ink md:text-[26px]">
-            {existing ? "แก้ไขค่าน้ำตาล" : "บันทึกค่าน้ำตาล"}
+            {existing ? t("แก้ไขค่าน้ำตาล") : t("บันทึกค่าน้ำตาล")}
           </h1>
           <button
             type="button"
             onClick={close}
-            aria-label="ปิด"
+            aria-label={t("ปิด")}
             className="-mr-2 grid size-11 place-items-center rounded-full text-ink hover:bg-tint-1"
           >
             <CloseIcon size={26} strokeWidth={2} />
@@ -244,22 +245,22 @@ function RecordFormBody() {
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] text-muted">วันที่กำลังจะกรอก</p>
+              <p className="text-[13px] text-muted">{t("วันที่กำลังจะกรอก")}</p>
               <p className="text-[17px] font-bold text-ink md:text-[18px] leading-snug">
                 {formatFullDate(day)}
               </p>
             </div>
             {daysBetween(day, now) <= 1 ? (
               <span className="shrink-0 rounded-full bg-primary px-3 py-1 text-[13px] font-bold text-on-primary">
-                {isToday ? "วันนี้" : "เมื่อวาน"}
+                {isToday ? t("วันนี้") : t("เมื่อวาน")}
               </span>
             ) : null}
           </div>
 
           <div>
-            <p className="mb-2 text-[15px] font-semibold text-ink">มื้ออาหาร</p>
+            <p className="mb-2 text-[15px] font-semibold text-ink">{t("มื้ออาหาร")}</p>
             <Segmented
-              label="มื้ออาหาร"
+              label={t("มื้ออาหาร")}
               options={MEALS.map((m) => ({ value: m, label: MEAL_LABEL[m] }))}
               value={meal}
               onChange={(m) => selectSlot(m, testType)}
@@ -268,23 +269,23 @@ function RecordFormBody() {
 
           <div>
             <p className="mb-2 text-[15px] font-semibold text-ink">
-              ประเภทการตรวจ
+              {t("ประเภทการตรวจ")}
             </p>
             <Segmented
-              label="ประเภทการตรวจ"
-              options={TEST_TYPES.map((t) => ({
-                value: t,
-                label: TEST_SHORT[t],
+              label={t("ประเภทการตรวจ")}
+              options={TEST_TYPES.map((type) => ({
+                value: type,
+                label: TEST_SHORT[type],
               }))}
               value={testType}
-              onChange={(t) => selectSlot(meal, t)}
+              onChange={(type) => selectSlot(meal, type)}
             />
           </div>
 
           <div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-4">
               <div>
-                <Label htmlFor="time">เวลาที่ตรวจ</Label>
+                <Label htmlFor="time">{t("เวลาที่ตรวจ")}</Label>
                 <input
                   id="time"
                   type="time"
@@ -298,7 +299,7 @@ function RecordFormBody() {
                 />
               </div>
               <div>
-                <Label htmlFor="value">ค่าน้ำตาล</Label>
+                <Label htmlFor="value">{t("ค่าน้ำตาล")}</Label>
                 <TextInput
                   id="value"
                   inputMode="numeric"
@@ -326,29 +327,29 @@ function RecordFormBody() {
                 status === null && "bg-tint-1/70 text-muted",
               )}
             >
-              {status === "ok" && "✓ อยู่ในเกณฑ์"}
-              {status === "high" && "↑ สูงกว่าเกณฑ์"}
-              {status === "low" && "↓ ต่ำกว่าเกณฑ์"}
-              {status === null && `เกณฑ์ ${thresholdLabel(threshold)}`}
+              {status === "ok" && t("✓ อยู่ในเกณฑ์")}
+              {status === "high" && t("↑ สูงกว่าเกณฑ์")}
+              {status === "low" && t("↓ ต่ำกว่าเกณฑ์")}
+              {status === null && `${t("เกณฑ์")} ${thresholdLabel(threshold)}`}
               {status !== null ? (
                 <span className="ml-auto text-[13px] font-normal opacity-80">
-                  เกณฑ์ {thresholdLabel(threshold)}
+                  {t("เกณฑ์")} {thresholdLabel(threshold)}
                 </span>
               ) : null}
             </p>
             {fields.value !== "" && value > MAX_VALUE ? (
               <p className="mt-2 text-[13px] text-missed">
-                ค่าเกิน {MAX_VALUE} โปรดตรวจสอบอีกครั้ง
+                {t("ค่าเกิน {max} โปรดตรวจสอบอีกครั้ง", { max: MAX_VALUE })}
               </p>
             ) : null}
           </div>
 
           <div>
-            <Label htmlFor="food">อาหารมื้อนี้</Label>
+            <Label htmlFor="food">{t("อาหารมื้อนี้")}</Label>
             <textarea
               id="food"
               rows={3}
-              placeholder="กินอะไรไปบ้าง"
+              placeholder={t("กินอะไรไปบ้าง")}
               value={fields.food}
               onChange={(e) => set("food", e.target.value)}
               className={cx(inputClass, "h-auto resize-none py-3")}
@@ -356,11 +357,11 @@ function RecordFormBody() {
             {fields.photo ? (
               <div className="relative mt-3 aspect-square w-1/2 overflow-hidden rounded-[14px] bg-tint-2">
                 {/* eslint-disable-next-line @next/next/no-img-element -- private photo, must not go through the image cache */}
-                <img src={fields.photo} alt="รูปอาหาร" className="size-full object-cover" />
+                <img src={fields.photo} alt={t("รูปอาหาร")} className="size-full object-cover" />
                 <button
                   type="button"
                   onClick={() => set("photo", null)}
-                  aria-label="ลบรูปอาหาร"
+                  aria-label={t("ลบรูปอาหาร")}
                   className="absolute top-1.5 right-1.5 grid size-11 place-items-center rounded-full bg-[#6B4A5A]/85 text-white"
                 >
                   <CloseIcon size={18} strokeWidth={2.4} />
@@ -374,7 +375,7 @@ function RecordFormBody() {
                 )}
               >
                 <CameraIcon size={20} />
-                {busy ? "กำลังเตรียมรูป…" : "ถ่ายรูปอาหาร"}
+                {busy ? t("กำลังเตรียมรูป…") : t("ถ่ายรูปอาหาร")}
                 <input
                   ref={fileRef}
                   type="file"
@@ -388,11 +389,11 @@ function RecordFormBody() {
           </div>
 
           <div>
-            <Label htmlFor="note">หมายเหตุเพิ่มเติม</Label>
+            <Label htmlFor="note">{t("หมายเหตุเพิ่มเติม")}</Label>
             <textarea
               id="note"
               rows={2}
-              placeholder="(ไม่บังคับ)"
+              placeholder={t("(ไม่บังคับ)")}
               value={fields.note}
               onChange={(e) => set("note", e.target.value)}
               className={cx(inputClass, "h-auto resize-none py-3")}
@@ -409,8 +410,8 @@ function RecordFormBody() {
               type="button"
               onClick={handleDelete}
               disabled={busy || saving}
-              aria-label="ลบค่านี้"
-              title="ลบค่านี้"
+              aria-label={t("ลบค่านี้")}
+              title={t("ลบค่านี้")}
               className="grid h-[62px] w-14 shrink-0 place-items-center rounded-[14px] border-[1.5px] border-missed text-missed transition hover:bg-missed-bg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-missed/30"
             >
               <TrashIcon size={22} />
@@ -421,9 +422,9 @@ function RecordFormBody() {
             disabled={!valid || busy || saving}
             className={cx(primaryButtonClass, "h-[62px] min-w-0 flex-1 flex-col gap-0")}
           >
-            <span>{saving ? "รอสักครู่…" : existing ? "บันทึกการแก้ไข" : "บันทึก"}</span>
+            <span>{saving ? t("รอสักครู่…") : existing ? t("บันทึกการแก้ไข") : t("บันทึก")}</span>
             <span className="text-[13px] font-normal">
-              {formatShortDate(day)} · มื้อ{MEAL_LABEL[meal]} ·{" "}
+              {formatShortDate(day)} · {t("มื้อ{meal}", { meal: MEAL_LABEL[meal] })} ·{" "}
               {TEST_TYPE_LABEL[testType]}
             </span>
           </button>

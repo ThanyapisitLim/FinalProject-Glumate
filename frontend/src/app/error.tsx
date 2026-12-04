@@ -5,6 +5,7 @@ import { errorMessage } from "@/lib/api";
 import { resetAccountLoad } from "@/lib/auth";
 import { resetLogbookLoad } from "@/lib/logbook";
 import { resetPrescriptionsLoad } from "@/lib/prescriptions";
+import { t } from "@/lib/i18n";
 
 /** Mostly seen when the session can't be loaded because the backend is unreachable. */
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
@@ -23,7 +24,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
         }}
         className={primaryButtonClass}
       >
-        ลองใหม่
+        {t("ลองใหม่")}
       </button>
     </main>
   );

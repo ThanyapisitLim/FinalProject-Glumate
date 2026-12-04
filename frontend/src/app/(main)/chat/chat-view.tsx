@@ -31,6 +31,7 @@ import { usePrescriptions } from "@/lib/prescriptions";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { useDb } from "@/lib/use-storage";
+import { t } from "@/lib/i18n";
 
 const DOCTOR = { name: "พญ.ศิริพร", initials: "พญ." };
 const WIDTH = "mx-auto w-full max-w-[720px]";
@@ -105,7 +106,7 @@ export function ChatView() {
         <div className={cx(WIDTH, "flex items-center gap-3")}>
           <Link
             href="/settings"
-            aria-label="กลับไปหน้าตั้งค่า"
+            aria-label={t("กลับไปหน้าตั้งค่า")}
             className="-mr-2 -ml-2 grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-tint-1"
           >
             <ChevronLeftIcon size={24} strokeWidth={2.2} />
@@ -115,14 +116,14 @@ export function ChatView() {
             <h1 className="text-[19px] font-bold text-ink md:text-[21px]">
               {DOCTOR.name}
             </h1>
-            <p className="text-[14px] text-muted">ตอบในเวลาทำการ</p>
+            <p className="text-[14px] text-muted">{t("ตอบในเวลาทำการ")}</p>
           </div>
         </div>
       </header>
 
       <ol
         className={cx(WIDTH, "space-y-4 px-3 pt-4 pb-24 md:px-8 md:pt-6")}
-        aria-label="บทสนทนา"
+        aria-label={t("บทสนทนา")}
       >
         {rows.map(({ item, dayPill }) => (
           <Fragment key={item.id}>
@@ -140,7 +141,7 @@ export function ChatView() {
 
       <Link
         href="/chat/new"
-        aria-label="เขียนข้อความถึงคุณหมอ"
+        aria-label={t("เขียนข้อความถึงคุณหมอ")}
         className="fixed bottom-[calc(94px+env(safe-area-inset-bottom))] left-1/2 z-20 grid size-16 -translate-x-1/2 place-items-center rounded-full bg-primary text-on-primary shadow-[0_8px_24px_rgba(184,69,111,0.35)] transition hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-accent/40 focus-visible:outline-none md:bottom-[calc(112px+env(safe-area-inset-bottom))] lg:bottom-8 lg:left-[calc(50%+124px)] land:bottom-4 land:left-[calc(50%+42px)] land:size-14"
       >
         <PlusIcon size={30} strokeWidth={2.2} />
@@ -155,16 +156,16 @@ function renderItem(item: TimelineItem) {
   if ("kind" in item && item.kind === "reminder") {
     return (
       <SystemRow icon={<DropIcon size={18} />} time={time}>
-        <p className="text-[14px] font-bold text-accent">ถึงเวลาตรวจน้ำตาล</p>
+        <p className="text-[14px] font-bold text-accent">{t("ถึงเวลาตรวจน้ำตาล")}</p>
         <Stepper steps={item.steps} current={item.meal} />
         <p className="mt-4 text-[18px] font-bold text-ink">
-          {TEST_TYPE_LABEL[item.testType]} มื้อ{MEAL_LABEL[item.meal]}
+          {TEST_TYPE_LABEL[item.testType]} {t("มื้อ{meal}", { meal: MEAL_LABEL[item.meal] })}
         </p>
         <Link
           href={`/record?date=${item.date}&meal=${item.meal}&type=${item.testType}`}
           className={cx(primaryButtonClass, "mt-3 h-12 text-[16px]")}
         >
-          บันทึกค่า
+          {t("บันทึกค่า")}
         </Link>
       </SystemRow>
     );
@@ -173,16 +174,16 @@ function renderItem(item: TimelineItem) {
   if (item.sender === "system") {
     return (
       <SystemRow icon={<SyringeIcon size={18} />} time={time}>
-        <p className="text-[14px] font-bold text-accent">ปรับยา</p>
+        <p className="text-[14px] font-bold text-accent">{t("ปรับยา")}</p>
         <p className="mt-2 text-[18px] font-bold text-ink">{item.title}</p>
         <p className="mt-1 text-[28px] leading-tight font-bold text-accent">
-          {item.dose} ยูนิต
+          {item.dose} {t("ยูนิต")}
         </p>
         <Link
           href={`/meds/${item.prescriptionId}`}
           className={cx(primaryButtonClass, "mt-4 h-12 text-[16px]")}
         >
-          ดูรายละเอียด
+          {t("ดูรายละเอียด")}
         </Link>
       </SystemRow>
     );
@@ -223,7 +224,7 @@ function renderItem(item: TimelineItem) {
                 {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
                 <img
                   src={src}
-                  alt={`รูปที่ ${i + 1}`}
+                  alt={t("รูปที่ {n}", { n: i + 1 })}
                   className="size-full object-cover"
                 />
               </li>
@@ -232,7 +233,7 @@ function renderItem(item: TimelineItem) {
         ) : photoCount ? (
           <p className="mt-2.5">
             <span className="inline-block rounded-[10px] bg-white/55 px-3 py-1.5 text-[14px] text-body">
-              รูป {photoCount}
+              {t("รูป {n}", { n: photoCount })}
             </span>
           </p>
         ) : null}

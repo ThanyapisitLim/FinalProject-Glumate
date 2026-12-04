@@ -2,10 +2,11 @@
  * Backend calls. `/api/*` is proxied to the backend (next.config.ts), so the HttpOnly
  * session cookie is same-origin and never readable from JavaScript.
  */
-import { addDays, daysBetween, fromIsoDate, toIsoDate } from "./format";
+import { YEAR_OFFSET, addDays, daysBetween, fromIsoDate, toIsoDate } from "./format";
 import type { Meal, TestType, Threshold } from "./glucose";
 import type { PrescriptionItem } from "./prescriptions";
 import type { Comorbidity, DiabetesType, Patient, TreatmentPlan } from "./patient";
+import { t, tServer } from "./i18n";
 
 /** Dates are "YYYY-MM-DD". */
 export type ProfileInput = {
@@ -50,10 +51,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่");
+    throw new ApiError(0, t("เชื่อมต่อไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วลองใหม่"));
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, data?.message ?? "ระบบขัดข้อง กรุณาลองใหม่");
+  if (!res.ok) throw new ApiError(res.status, tServer(data?.message ?? "ระบบขัดข้อง กรุณาลองใหม่"));
   return data as T;
 }
 
@@ -109,7 +110,7 @@ export const getPrescriptions = () =>
   >("GET", "/prescriptions");
 
 export const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : "ระบบขัดข้อง กรุณาลองใหม่";
+  e instanceof ApiError ? e.message : t("ระบบขัดข้อง กรุณาลองใหม่");
 
 const PREGNANCY_DAYS = 280;
 
@@ -117,11 +118,11 @@ const PREGNANCY_DAYS = 280;
 export const eddFromGa = (weeks: number, days: number, now: Date) =>
   toIsoDate(addDays(now, PREGNANCY_DAYS - (weeks * 7 + days)));
 
-/** "YYYY-MM-DD" → dd/mm/yyyy (B.E.) */
-function toThaiDate(iso: string | null) {
+/** "YYYY-MM-DD" → dd/mm/yyyy in the era of the chosen language */
+function toDateInput(iso: string | null) {
   if (!iso) return "";
   const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${Number(y) + 543}`;
+  return `${d}/${m}/${Number(y) + YEAR_OFFSET}`;
 }
 
 /** Server profile → the shape the screens use. Gestational age is derived from EDD (docs/database-erd.md §4). */
@@ -131,15 +132,15 @@ export function toPatient(p: ProfileInput & Pick<Profile, "hn" | "consentAt">, n
     hn: p.hn,
     firstName: p.firstName ?? "",
     lastName: p.lastName ?? "",
-    dob: toThaiDate(p.birthDate),
+    dob: toDateInput(p.birthDate),
     prepregWeightKg: p.prepregWeightKg === null ? "" : String(p.prepregWeightKg),
     heightCm: p.heightCm === null ? "" : String(p.heightCm),
     gaWeeks: ga >= 0 ? String(Math.floor(ga / 7)) : "",
     gaDays: ga >= 0 ? String(ga % 7) : "",
     gaRecordedAt: ga >= 0 ? now.toISOString() : null,
-    edd: toThaiDate(p.edd),
+    edd: toDateInput(p.edd),
     diabetesType: p.diabetesType,
-    diagnosedAt: toThaiDate(p.diagnosedAt),
+    diagnosedAt: toDateInput(p.diagnosedAt),
     comorbidities: p.comorbidities,
     drugAllergies: p.drugAllergies ?? "",
     treatmentPlans: p.treatmentPlans,

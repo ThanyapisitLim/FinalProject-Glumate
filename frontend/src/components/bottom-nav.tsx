@@ -15,6 +15,7 @@ import {
   SyringeIcon,
 } from "./icons";
 import { Logo } from "./logo";
+import { useT } from "./t";
 
 // "บันทึกน้ำตาล" sits in the middle: it's used most and is easiest to reach with a thumb.
 // `short` is used on very narrow phones (< 360px, e.g. a folded Galaxy Fold).
@@ -68,18 +69,23 @@ function Navs({ isActive }: { isActive: IsActive }) {
 
 /** Dot on "ตั้งค่า" while the chat inside it has a new message from the doctor. */
 function UnreadDot({ href, className }: { href: string; className: string }) {
+  const t = useT();
   const db = parseDb(useStorageItem(DEMO_DB_KEY));
   if (href !== "/settings" || !db || !hasUnreadChat(db)) return null;
   return (
     <span
       role="img"
-      aria-label="มีข้อความใหม่"
+      aria-label={t("มีข้อความใหม่")}
       className={cx("size-2.5 rounded-full bg-accent ring-2 ring-surface", className)}
     />
   );
 }
 
-function TabLabel({ label, short }: { label: string; short: string }) {
+function TabLabel({ label: thaiLabel, short: thaiShort }: { label: string; short: string }) {
+  const t = useT();
+  const label = t(thaiLabel);
+  // Every English label is short enough for narrow phones.
+  const short = label === thaiLabel ? thaiShort : label;
   if (label === short) return <>{label}</>;
   return (
     <>
@@ -90,9 +96,10 @@ function TabLabel({ label, short }: { label: string; short: string }) {
 }
 
 function BottomNav({ isActive }: { isActive: IsActive }) {
+  const t = useT();
   return (
     <nav
-      aria-label="เมนูหลัก"
+      aria-label={t("เมนูหลัก")}
       className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[430px] px-4 pb-[calc(14px+env(safe-area-inset-bottom))] max-[359px]:px-2 md:max-w-[600px] md:pb-[calc(20px+env(safe-area-inset-bottom))] lg:hidden land:hidden"
     >
       <ul className="grid h-16 grid-cols-5 rounded-[22px] bg-surface shadow-nav md:h-[72px] md:rounded-[24px]">
@@ -103,7 +110,6 @@ function BottomNav({ isActive }: { isActive: IsActive }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                aria-label={label}
                 className="flex h-full flex-col items-center justify-end gap-1 rounded-[18px] pb-2 text-[11px] leading-tight text-muted focus-visible:ring-[3px] focus-visible:ring-accent/30 focus-visible:outline-none md:pb-2.5 md:text-[13px]"
               >
                 {active ? (
@@ -139,13 +145,14 @@ function BottomNav({ isActive }: { isActive: IsActive }) {
 }
 
 function SideNav({ isActive }: { isActive: IsActive }) {
+  const t = useT();
   // Full sidebar (lg) or icon rail with small labels (land).
   const item =
     "flex items-center rounded-2xl transition focus-visible:ring-[3px] focus-visible:ring-accent/30 focus-visible:outline-none lg:h-12 lg:gap-3 lg:px-4 lg:text-[16px] land:flex-col land:justify-center land:gap-0.5 land:px-1 land:py-1.5 land:text-[11px] land:leading-tight";
 
   return (
     <nav
-      aria-label="เมนูหลัก"
+      aria-label={t("เมนูหลัก")}
       className="fixed inset-y-0 left-0 z-20 hidden flex-col overflow-y-auto border-r border-divider bg-surface lg:flex lg:w-[248px] lg:px-4 lg:pt-[calc(28px+env(safe-area-inset-top))] lg:pb-[calc(20px+env(safe-area-inset-bottom))] land:flex land:w-[calc(84px+env(safe-area-inset-left))] land:py-2 land:pr-1.5 land:pl-[calc(6px+env(safe-area-inset-left))]"
     >
       <div className="flex items-center gap-3 px-2 land:hidden">
@@ -172,7 +179,7 @@ function SideNav({ isActive }: { isActive: IsActive }) {
                   <Icon size={22} strokeWidth={active ? 2 : 1.8} />
                   {active ? null : <UnreadDot href={href} className="absolute -top-1 -right-1.5" />}
                 </span>
-                <span className="text-center">{label}</span>
+                <span className="text-center">{t(label)}</span>
               </Link>
             </li>
           );

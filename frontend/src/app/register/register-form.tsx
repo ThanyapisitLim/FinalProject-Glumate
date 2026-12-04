@@ -29,7 +29,7 @@ import {
   calcBmi,
   formatDateInput,
   onlyDigits,
-  parseThaiDate,
+  parseDateInput,
   toIsoDate,
 } from "@/lib/format";
 import { refreshLogbook } from "@/lib/logbook";
@@ -42,6 +42,7 @@ import {
 } from "@/lib/patient";
 import { forgetAccount, setProfile, startDemo, useAccount } from "@/lib/auth";
 import { useNow } from "@/lib/use-now";
+import { t } from "@/lib/i18n";
 
 type FormState = Omit<Patient, "hn" | "gaRecordedAt" | "consentAt"> & {
   consent: boolean;
@@ -77,26 +78,26 @@ function toggle<T>(list: T[], value: T) {
 function toProfileInput(form: FormState, initial: FormState, now: Date): ProfileInput {
   const isoDate = (value: string, label: string) => {
     if (!value) return null;
-    const d = parseThaiDate(value);
-    if (!d) throw new ApiError(0, `${label}ไม่ถูกต้อง ใช้รูปแบบ วว/ดด/ปปปป (พ.ศ.)`);
+    const d = parseDateInput(value);
+    if (!d) throw new ApiError(0, t("{field}ไม่ถูกต้อง ใช้รูปแบบ วว/ดด/ปปปป (พ.ศ.)", { field: label }));
     return toIsoDate(d);
   };
   // Only EDD is stored. It wins unless the patient changed just the gestational age.
   const eddEdited = form.edd !== initial.edd;
   const gaEdited = form.gaWeeks !== initial.gaWeeks || form.gaDays !== initial.gaDays;
-  let edd = isoDate(form.edd, "กำหนดคลอด");
+  let edd = isoDate(form.edd, t("กำหนดคลอด"));
   if (form.gaWeeks !== "" && (!form.edd || (gaEdited && !eddEdited))) {
     edd = eddFromGa(Number(form.gaWeeks), Number(form.gaDays || 0), now);
   }
   return {
     firstName: form.firstName.trim() || null,
     lastName: form.lastName.trim() || null,
-    birthDate: isoDate(form.dob, "วันเดือนปีเกิด"),
+    birthDate: isoDate(form.dob, t("วันเดือนปีเกิด")),
     prepregWeightKg: Number(form.prepregWeightKg) || null,
     heightCm: Number(form.heightCm) || null,
     edd,
     diabetesType: form.diabetesType,
-    diagnosedAt: isoDate(form.diagnosedAt, "วันที่ได้รับการวินิจฉัย"),
+    diagnosedAt: isoDate(form.diagnosedAt, t("วันที่ได้รับการวินิจฉัย")),
     comorbidities: form.comorbidities,
     drugAllergies: form.drugAllergies.trim() || null,
     treatmentPlans: form.treatmentPlans,
@@ -128,7 +129,7 @@ export function RegisterForm() {
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
 
-  const dob = parseThaiDate(form.dob);
+  const dob = parseDateInput(form.dob);
   const age = dob ? ageInYears(dob, now) : null;
   const bmi = calcBmi(Number(form.prepregWeightKg), Number(form.heightCm));
 
@@ -171,25 +172,25 @@ export function RegisterForm() {
         <div className="mx-auto flex max-w-[800px] items-center gap-1">
           <Link
             href={isEdit ? "/settings" : "/login"}
-            aria-label="ย้อนกลับ"
+            aria-label={t("ย้อนกลับ")}
             className="-ml-1 grid size-11 place-items-center rounded-full text-ink hover:bg-tint-1"
           >
             <ChevronLeftIcon size={24} strokeWidth={2.2} />
           </Link>
           <h1 className="text-[22px] font-bold text-ink md:text-[26px]">
-            ข้อมูลผู้ป่วย
+            {t("ข้อมูลผู้ป่วย")}
           </h1>
         </div>
         <p className="mx-auto mt-0.5 max-w-[800px] pl-1 text-[14px] text-muted md:pl-12">
-          ไม่แน่ใจช่องไหน เว้นว่างได้
+          {t("ไม่แน่ใจช่องไหน เว้นว่างได้")}
         </p>
       </header>
 
       <div className="mx-auto w-full max-w-[800px] space-y-3.5 px-4 pt-4 md:space-y-5 md:px-8 md:pt-6">
-        <Section n={1} title="ข้อมูลส่วนตัว">
+        <Section n={1} title={t("ข้อมูลส่วนตัว")}>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-[1fr_1fr_1fr_120px] md:gap-4">
             <div>
-              <Label htmlFor="firstName">ชื่อ</Label>
+              <Label htmlFor="firstName">{t("ชื่อ")}</Label>
               <TextInput
                 id="firstName"
                 autoComplete="given-name"
@@ -198,7 +199,7 @@ export function RegisterForm() {
               />
             </div>
             <div>
-              <Label htmlFor="lastName">นามสกุล</Label>
+              <Label htmlFor="lastName">{t("นามสกุล")}</Label>
               <TextInput
                 id="lastName"
                 autoComplete="family-name"
@@ -207,27 +208,27 @@ export function RegisterForm() {
               />
             </div>
             <div>
-              <Label htmlFor="dob">วันเดือนปีเกิด</Label>
+              <Label htmlFor="dob">{t("วันเดือนปีเกิด")}</Label>
               <TextInput
                 id="dob"
                 inputMode="numeric"
-                placeholder="วว/ดด/ปปปป"
+                placeholder={t("วว/ดด/ปปปป")}
                 value={form.dob}
                 onChange={(e) => set("dob", formatDateInput(e.target.value))}
                 aria-describedby="age"
               />
             </div>
             <div>
-              <Label htmlFor="age">อายุ</Label>
-              <ComputedField id="age" value={age} suffix="ปี" />
+              <Label htmlFor="age">{t("อายุ")}</Label>
+              <ComputedField id="age" value={age} suffix={t("ปี")} />
             </div>
           </div>
         </Section>
 
-        <Section n={2} title="ข้อมูลการตั้งครรภ์">
+        <Section n={2} title={t("ข้อมูลการตั้งครรภ์")}>
           <div className="grid grid-cols-2 gap-x-3 gap-y-4 md:grid-cols-3 md:gap-4">
             <div>
-              <Label htmlFor="weight">น้ำหนักก่อนตั้งครรภ์ (กก.)</Label>
+              <Label htmlFor="weight">{t("น้ำหนักก่อนตั้งครรภ์ (กก.)")}</Label>
               <TextInput
                 id="weight"
                 inputMode="decimal"
@@ -238,7 +239,7 @@ export function RegisterForm() {
               />
             </div>
             <div>
-              <Label htmlFor="height">ส่วนสูง (ซม.)</Label>
+              <Label htmlFor="height">{t("ส่วนสูง (ซม.)")}</Label>
               <TextInput
                 id="height"
                 inputMode="decimal"
@@ -247,7 +248,7 @@ export function RegisterForm() {
               />
             </div>
             <div className="col-span-2 md:col-span-1">
-              <Label htmlFor="bmi">BMI ก่อนตั้งครรภ์</Label>
+              <Label htmlFor="bmi">{t("BMI ก่อนตั้งครรภ์")}</Label>
               <ComputedField
                 id="bmi"
                 value={bmi}
@@ -257,13 +258,13 @@ export function RegisterForm() {
           </div>
           <div className="grid gap-4 md:grid-cols-3">
             <div className="md:col-span-2">
-              <Label htmlFor="gaWeeks">อายุครรภ์ปัจจุบัน</Label>
+              <Label htmlFor="gaWeeks">{t("อายุครรภ์ปัจจุบัน")}</Label>
               <div className="grid grid-cols-2 gap-3 md:gap-4">
                 <TextInput
                   id="gaWeeks"
                   inputMode="numeric"
-                  suffix="สัปดาห์"
-                  aria-label="อายุครรภ์ (สัปดาห์)"
+                  suffix={t("สัปดาห์")}
+                  aria-label={t("อายุครรภ์ (สัปดาห์)")}
                   value={form.gaWeeks}
                   onChange={(e) => {
                     const v = onlyDigits(e.target.value).slice(0, 2);
@@ -275,8 +276,8 @@ export function RegisterForm() {
                 />
                 <TextInput
                   inputMode="numeric"
-                  suffix="วัน"
-                  aria-label="อายุครรภ์ (วัน)"
+                  suffix={t("วัน")}
+                  aria-label={t("อายุครรภ์ (วัน)")}
                   value={form.gaDays}
                   onChange={(e) => {
                     const v = onlyDigits(e.target.value).slice(-1);
@@ -289,11 +290,11 @@ export function RegisterForm() {
               </div>
             </div>
             <div>
-              <Label htmlFor="edd">กำหนดคลอด (EDD)</Label>
+              <Label htmlFor="edd">{t("กำหนดคลอด (EDD)")}</Label>
               <TextInput
                 id="edd"
                 inputMode="numeric"
-                placeholder="วว/ดด/ปปปป"
+                placeholder={t("วว/ดด/ปปปป")}
                 value={form.edd}
                 onChange={(e) => set("edd", formatDateInput(e.target.value))}
               />
@@ -301,35 +302,35 @@ export function RegisterForm() {
           </div>
         </Section>
 
-        <Section n={3} title="ข้อมูลเบาหวานและการรักษา">
+        <Section n={3} title={t("ข้อมูลเบาหวานและการรักษา")}>
           <fieldset>
             <legend className="mb-2 text-[14px] font-semibold text-ink">
-              ประเภทของเบาหวาน
+              {t("ประเภทของเบาหวาน")}
             </legend>
             <div role="radiogroup" className="grid gap-2.5 md:grid-cols-2">
-              {DIABETES_TYPES.map((t) => (
+              {DIABETES_TYPES.map((option) => (
                 <ChoiceButton
-                  key={t.value}
-                  selected={form.diabetesType === t.value}
+                  key={option.value}
+                  selected={form.diabetesType === option.value}
                   onClick={() =>
                     set(
                       "diabetesType",
-                      form.diabetesType === t.value ? null : t.value,
+                      form.diabetesType === option.value ? null : option.value,
                     )
                   }
                   className="w-full text-left"
                 >
-                  {t.label}
+                  {option.label}
                 </ChoiceButton>
               ))}
             </div>
           </fieldset>
           <div className="md:max-w-[calc(50%-5px)]">
-            <Label htmlFor="diagnosedAt">วันที่ได้รับการวินิจฉัย</Label>
+            <Label htmlFor="diagnosedAt">{t("วันที่ได้รับการวินิจฉัย")}</Label>
             <TextInput
               id="diagnosedAt"
               inputMode="numeric"
-              placeholder="วว/ดด/ปปปป"
+              placeholder={t("วว/ดด/ปปปป")}
               value={form.diagnosedAt}
               onChange={(e) =>
                 set("diagnosedAt", formatDateInput(e.target.value))
@@ -338,7 +339,7 @@ export function RegisterForm() {
           </div>
           <fieldset>
             <legend className="mb-2 text-[14px] font-semibold text-ink">
-              โรคร่วม
+              {t("โรคร่วม")}
             </legend>
             <div className="flex flex-wrap gap-2">
               {COMORBIDITIES.map((c) => (
@@ -356,11 +357,11 @@ export function RegisterForm() {
             </div>
           </fieldset>
           <div>
-            <Label htmlFor="allergies">ประวัติการแพ้ยา</Label>
+            <Label htmlFor="allergies">{t("ประวัติการแพ้ยา")}</Label>
             <textarea
               id="allergies"
               rows={3}
-              placeholder="เช่น แพ้ Penicillin (ผื่นขึ้น)"
+              placeholder={t("เช่น แพ้ Penicillin (ผื่นขึ้น)")}
               value={form.drugAllergies}
               onChange={(e) => set("drugAllergies", e.target.value)}
               className="w-full resize-none rounded-xl border-[1.5px] border-line bg-surface px-4 py-3 text-base text-ink outline-none transition placeholder:text-muted/55 focus:border-accent focus:ring-[3px] focus:ring-accent/15"
@@ -368,19 +369,19 @@ export function RegisterForm() {
           </div>
           <fieldset>
             <legend className="mb-2 text-[14px] font-semibold text-ink">
-              แผนการรักษาปัจจุบัน
+              {t("แผนการรักษาปัจจุบัน")}
             </legend>
             <div className="flex flex-wrap gap-2">
-              {TREATMENT_PLANS.map((t) => (
+              {TREATMENT_PLANS.map((option) => (
                 <ChoiceButton
-                  key={t.value}
+                  key={option.value}
                   multi
-                  selected={form.treatmentPlans.includes(t.value)}
+                  selected={form.treatmentPlans.includes(option.value)}
                   onClick={() =>
-                    set("treatmentPlans", toggle(form.treatmentPlans, t.value))
+                    set("treatmentPlans", toggle(form.treatmentPlans, option.value))
                   }
                 >
-                  {t.label}
+                  {option.label}
                 </ChoiceButton>
               ))}
             </div>
@@ -394,7 +395,7 @@ export function RegisterForm() {
           onChange={(e) => set("consent", e.target.checked)}
           className="px-2"
         >
-          ยินยอมให้ทีมแพทย์ดูข้อมูลที่บันทึก
+          {t("ยินยอมให้ทีมแพทย์ดูข้อมูลที่บันทึก")}
         </Checkbox>
         <FormError message={error} />
         <button
@@ -402,7 +403,7 @@ export function RegisterForm() {
           disabled={!form.consent || submitting}
           className={`${primaryButtonClass} mt-4 md:mt-0 md:w-[320px] md:shrink-0`}
         >
-          {isEdit ? "บันทึกการแก้ไข" : "บันทึกและเริ่มใช้งาน"}
+          {isEdit ? t("บันทึกการแก้ไข") : t("บันทึกและเริ่มใช้งาน")}
         </button>
       </div>
       {/* Registered patients sign out from "ตั้งค่า" */}

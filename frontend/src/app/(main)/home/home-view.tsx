@@ -41,6 +41,7 @@ import {
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { useDb } from "@/lib/use-storage";
+import { t } from "@/lib/i18n";
 
 /** How far back to look for forgotten entries, and how many to list. */
 const MISSED_LOOKBACK_DAYS = 7;
@@ -97,7 +98,7 @@ export function HomeView() {
       id: lastDoctorMsg.id,
       icon: <ChatIcon size={22} />,
       tile: "bg-low-bg text-low",
-      title: "คุณหมอตอบกลับแล้ว",
+      title: t("คุณหมอตอบกลับแล้ว"),
       subtitle: formatRelative(new Date(lastDoctorMsg.at), now),
       href: "/chat",
       unread: hasUnreadChat(db),
@@ -108,7 +109,7 @@ export function HomeView() {
       id: latestRx.id,
       icon: <SyringeIcon size={22} />,
       tile: "bg-notice-bg text-notice",
-      title: "คำสั่งยาใหม่จากคุณหมอ",
+      title: t("คำสั่งยาใหม่จากคุณหมอ"),
       subtitle: formatShortDate(latestRx.prescribedAt),
       href: `/meds/${latestRx.id}`,
       unread: !db.seen.meds || new Date(db.seen.meds) < latestRx.createdAt,
@@ -120,8 +121,8 @@ export function HomeView() {
       id: `missed-${m.date}-${m.meal}`,
       icon: <AlertIcon size={22} />,
       tile: "bg-missed-bg text-missed",
-      title: `ลืมกรอกค่ามื้อ${MEAL_LABEL[m.meal]}`,
-      subtitle: `${formatDayLabel(date, now)} · ${dueTime(m.meal, m.testType)} น.`,
+      title: t("ลืมกรอกค่ามื้อ{meal}", { meal: MEAL_LABEL[m.meal] }),
+      subtitle: `${formatDayLabel(date, now)} · ${t("{time} น.", { time: dueTime(m.meal, m.testType) })}`,
       href: `/record?date=${m.date}&meal=${m.meal}&type=${m.testType}`,
       unread: false,
     });
@@ -137,12 +138,12 @@ export function HomeView() {
           )}
         >
           <h1 className="min-w-0 truncate text-[24px] font-bold text-on-primary md:text-[30px]">
-            {patient.firstName ? `สวัสดี คุณ${patient.firstName}` : "สวัสดีค่ะ"}
+            {patient.firstName ? t("สวัสดี คุณ{name}", { name: patient.firstName }) : t("สวัสดีค่ะ")}
           </h1>
           {/* With the sidebar, "ตั้งค่า" is always in view and has this link */}
           <Link
             href="/register"
-            aria-label="ข้อมูลผู้ป่วย"
+            aria-label={t("ข้อมูลผู้ป่วย")}
             className="grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-accent shadow-card transition hover:text-accent-hover md:size-[52px] lg:hidden"
           >
             <UserIcon size={22} />
@@ -164,7 +165,7 @@ export function HomeView() {
             id="today-title"
             className="text-[17px] font-bold text-ink md:text-[20px]"
           >
-            วันนี้{testType ? ` · ${TEST_TYPE_LABEL[testType]}` : ""}
+            {t("วันนี้")}{testType ? ` · ${TEST_TYPE_LABEL[testType]}` : ""}
           </h2>
 
           <ul className="mt-4 grid grid-cols-3 gap-2.5 md:mt-5 md:gap-4">
@@ -182,7 +183,7 @@ export function HomeView() {
 
           {!testType ? (
             <p className="mt-4 rounded-[14px] bg-tint-1 px-4 py-5 text-center text-[16px] text-body">
-              {start ? `เริ่มตรวจวันที่ ${formatShortDate(fromIsoDate(start))}` : "ยังไม่มีแผนการตรวจ"}
+              {start ? t("เริ่มตรวจวันที่ {date}", { date: formatShortDate(fromIsoDate(start)) }) : t("ยังไม่มีแผนการตรวจ")}
             </p>
           ) : next ? (
             <Link
@@ -190,11 +191,11 @@ export function HomeView() {
               className={`${primaryButtonClass} mt-4 h-[52px] md:mt-5 md:h-[58px] md:text-[18px]`}
             >
               <PlusIcon size={22} strokeWidth={2} />
-              บันทึกค่า{MEAL_LABEL[next.meal]}
+              {t("บันทึกค่า{meal}", { meal: MEAL_LABEL[next.meal] })}
             </Link>
           ) : (
             <p className="mt-4 flex h-[52px] items-center justify-center rounded-[14px] bg-ok-bg text-[16px] font-semibold text-ok md:mt-5 md:h-[58px]">
-              ✓ บันทึกครบทุกมื้อแล้ว
+              {t("✓ บันทึกครบทุกมื้อแล้ว")}
             </p>
           )}
         </section>
@@ -208,7 +209,7 @@ export function HomeView() {
             id="notif-title"
             className="px-1 text-[19px] font-bold text-ink md:text-[21px] lg:px-6 lg:pt-6 lg:text-[20px]"
           >
-            การแจ้งเตือน
+            {t("การแจ้งเตือน")}
           </h2>
           <ul className="mt-3 divide-y divide-divider overflow-hidden rounded-[22px] bg-surface shadow-card md:rounded-[24px] lg:mt-2 lg:rounded-none lg:shadow-none">
             {notifications.map((n) => (
@@ -227,9 +228,9 @@ const READING_STYLE: Record<
   GlucoseStatus,
   { box: string; mark: string; text: string }
 > = {
-  ok: { box: "bg-ok-bg text-ok", mark: "", text: "อยู่ในเกณฑ์" },
-  high: { box: "bg-high-bg text-high", mark: "↑", text: "สูงกว่าเกณฑ์" },
-  low: { box: "bg-low-bg text-low", mark: "↓", text: "ต่ำกว่าเกณฑ์" },
+  ok: { box: "bg-ok-bg text-ok", mark: "", text: t("อยู่ในเกณฑ์") },
+  high: { box: "bg-high-bg text-high", mark: "↑", text: t("สูงกว่าเกณฑ์") },
+  low: { box: "bg-low-bg text-low", mark: "↓", text: t("ต่ำกว่าเกณฑ์") },
 };
 
 function SlotTile({ meal, state }: { meal: Meal; state: SlotState }) {
@@ -261,7 +262,7 @@ function SlotTile({ meal, state }: { meal: Meal; state: SlotState }) {
           base,
           "border-[2.5px] border-missed bg-surface text-missed",
         )}
-        aria-label={`${label} ลืมกรอก`}
+        aria-label={`${label} ${t("ลืมกรอก")}`}
       >
         <span className="text-[14px] font-semibold md:text-[16px]">
           {label}
@@ -277,7 +278,7 @@ function SlotTile({ meal, state }: { meal: Meal; state: SlotState }) {
     return (
       <div
         className={cx(base, "border-[1.5px] border-dashed border-pending-line bg-surface text-muted")}
-        aria-label={`${label} ยังไม่ได้กรอก`}
+        aria-label={`${label} ${t("ยังไม่ได้กรอก")}`}
       >
         <span className="text-[14px] md:text-[16px]">{label}</span>
         <span className="text-[20px] font-bold md:text-[26px]">+</span>
@@ -293,8 +294,8 @@ function SlotTile({ meal, state }: { meal: Meal; state: SlotState }) {
       )}
       aria-label={
         state.kind === "due"
-          ? `${label} ถึงเวลาตรวจแล้ว`
-          : `${label} ตรวจเวลา ${state.time}`
+          ? `${label} ${t("ถึงเวลาตรวจ")}`
+          : `${label} ${t("ตรวจเวลา")} ${state.time}`
       }
     >
       <span className="text-[14px] md:text-[16px]">{label}</span>
@@ -345,7 +346,7 @@ function NotificationRow({ n }: { n: NotifItem }) {
       {n.unread ? (
         <span
           className="size-2.5 shrink-0 rounded-full bg-accent"
-          aria-label="ยังไม่ได้อ่าน"
+          aria-label={t("ยังไม่ได้อ่าน")}
         />
       ) : null}
     </Link>

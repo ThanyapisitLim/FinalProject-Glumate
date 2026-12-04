@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cx } from "@/lib/format";
 import { ChevronLeftIcon } from "./icons";
+import { t } from "@/lib/i18n";
 
 /** White title bar used by full-screen task pages and list screens. */
 export function PageHeader({
@@ -34,7 +35,7 @@ export function PageHeader({
           {backHref ? (
             <Link
               href={backHref}
-              aria-label="ย้อนกลับ"
+              aria-label={t("ย้อนกลับ")}
               className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-tint-1"
             >
               <ChevronLeftIcon size={24} strokeWidth={2.2} />

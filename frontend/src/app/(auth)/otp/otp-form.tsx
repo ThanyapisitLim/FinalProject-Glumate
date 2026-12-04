@@ -11,6 +11,7 @@ import { cx, maskPhone, onlyDigits } from "@/lib/format";
 import { clearDemoAccount, clearPendingLogin, setPendingLogin } from "@/lib/storage";
 import { useNow } from "@/lib/use-now";
 import { usePendingLogin } from "@/lib/use-storage";
+import { t } from "@/lib/i18n";
 
 const OTP_LENGTH = 6;
 const RESEND_AFTER_SECONDS = 60;
@@ -86,15 +87,15 @@ export function OtpForm() {
     >
       <Link
         href="/login"
-        aria-label="ย้อนกลับ"
+        aria-label={t("ย้อนกลับ")}
         className="-ml-3 grid size-11 place-items-center rounded-full text-ink hover:bg-tint-1"
       >
         <ChevronLeftIcon size={26} strokeWidth={2.2} />
       </Link>
 
-      <h1 className="mt-8 text-[30px] font-bold text-ink md:mt-6 md:text-[28px]">กรอกรหัส OTP</h1>
+      <h1 className="mt-8 text-[30px] font-bold text-ink md:mt-6 md:text-[28px]">{t("กรอกรหัส OTP")}</h1>
       <p className="mt-2 text-[16px] text-body">
-        ส่งไปที่ <strong className="font-bold text-ink">{maskPhone(pending.phone)}</strong>
+        {t("ส่งไปที่")} <strong className="font-bold text-ink">{maskPhone(pending.phone)}</strong>
       </p>
 
       <div className="relative mt-8">
@@ -126,7 +127,7 @@ export function OtpForm() {
           autoComplete="one-time-code"
           maxLength={OTP_LENGTH}
           autoFocus
-          aria-label="รหัส OTP 6 หลัก"
+          aria-label={t("รหัส OTP 6 หลัก")}
           className="absolute inset-0 h-full w-full cursor-text text-base opacity-0"
         />
       </div>
@@ -135,7 +136,7 @@ export function OtpForm() {
       <div className="mt-8 flex h-[52px] items-center justify-between rounded-2xl bg-tint-1/60 px-4 text-[15px]">
         {secondsLeft > 0 ? (
           <>
-            <span className="text-muted">ส่งรหัสใหม่</span>
+            <span className="text-muted">{t("ส่งรหัสใหม่")}</span>
             <span className="text-muted tabular-nums" aria-live="polite">
               {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
             </span>
@@ -146,7 +147,7 @@ export function OtpForm() {
             onClick={resend}
             className="-mx-4 h-full flex-1 rounded-2xl px-4 text-left font-semibold text-accent hover:text-accent-hover"
           >
-            ส่งรหัสใหม่
+            {t("ส่งรหัสใหม่")}
           </button>
         )}
       </div>
@@ -158,7 +159,7 @@ export function OtpForm() {
           disabled={code.length !== OTP_LENGTH || submitting}
           className={primaryButtonClass}
         >
-          ยืนยัน
+          {t("ยืนยัน")}
         </button>
       </div>
     </form>

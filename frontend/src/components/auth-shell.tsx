@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Logo } from "./logo";
+import { T } from "./t";
 
 /**
  * Layout for the sign-in steps.
@@ -22,12 +23,12 @@ function BrandPanel() {
     <aside className="relative hidden w-[42%] shrink-0 flex-col overflow-hidden bg-primary-surface p-8 md:flex min-[900px]:p-10 lg:p-12">
       <Logo size={72} />
       <p className="relative mt-8 text-[26px] leading-[1.3] font-bold text-on-primary min-[900px]:text-[32px] lg:text-[36px]">
-        ดูแลน้ำตาล
+        <T>ดูแลน้ำตาล</T>
         <br />
-        ระหว่างตั้งครรภ์
+        <T>ระหว่างตั้งครรภ์</T>
       </p>
       <p className="relative mt-4 max-w-[280px] text-[16px] leading-relaxed text-on-primary/75">
-        บันทึกค่าน้ำตาลทุกวัน ทีมแพทย์ติดตามได้ระหว่างรอนัด
+        <T>บันทึกค่าน้ำตาลทุกวัน ทีมแพทย์ติดตามได้ระหว่างรอนัด</T>
       </p>
       {/* soft decorative drop */}
       <svg

@@ -25,6 +25,7 @@ import { useLogbook } from "@/lib/logbook";
 import { planStart, slotState, type SlotState } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
+import { t } from "@/lib/i18n";
 
 /** Days per page, counted from the first day of the test plan: 5 full rotations. */
 const PAGE_DAYS = 15;
@@ -32,23 +33,23 @@ const WIDTH = "max-w-[760px]";
 
 /** Column headings copied from the paper logbook the patients already use. */
 const GROUPS: { type: TestType; lines: string[]; head: string }[] = [
-  { type: "pre", lines: ["ก่อนรับประทานอาหาร"], head: "bg-pre-bg/70 text-pre" },
+  { type: "pre", lines: [t("ก่อนรับประทานอาหาร")], head: "bg-pre-bg/70 text-pre" },
   {
     type: "pp1h",
-    lines: ["หลังรับประทานอาหาร", "1 ชั่วโมง"],
+    lines: [t("หลังรับประทานอาหาร"), t("1 ชั่วโมง")],
     head: "bg-pp1-bg/70 text-pp1",
   },
   {
     type: "pp2h",
-    lines: ["หลังรับประทานอาหาร", "2 ชั่วโมง"],
+    lines: [t("หลังรับประทานอาหาร"), t("2 ชั่วโมง")],
     head: "bg-pp2-bg/70 text-pp2",
   },
 ];
 
-function rangeText(t: Threshold) {
-  return t.maxInclusive
-    ? `(${t.min}–${t.max} มก./ดล.)`
-    : `(น้อยกว่า ${t.max} มก./ดล.)`;
+function rangeText(limit: Threshold) {
+  return limit.maxInclusive
+    ? t("({range} มก./ดล.)", { range: `${limit.min}–${limit.max}` })
+    : t("(น้อยกว่า {max} มก./ดล.)", { max: limit.max });
 }
 
 /** "8 พ.ค." like the handwritten date column */
@@ -89,13 +90,13 @@ export function LogbookView() {
 
   return (
     <>
-      <PageHeader title="บันทึกระดับน้ำตาล" width={WIDTH}>
+      <PageHeader title={t("บันทึกระดับน้ำตาล")} width={WIDTH}>
         <div className="mt-4 flex h-12 items-center justify-between rounded-2xl bg-tint-3 px-1 md:h-14">
           <button
             type="button"
             onClick={() => setPage(page - 1)}
             disabled={!hasOlder}
-            aria-label="ช่วงก่อนหน้า"
+            aria-label={t("ช่วงก่อนหน้า")}
             className="grid size-11 place-items-center rounded-xl text-ink transition hover:bg-white/60 disabled:text-muted/40 disabled:hover:bg-transparent"
           >
             <ChevronLeftIcon size={22} strokeWidth={2.2} />
@@ -110,7 +111,7 @@ export function LogbookView() {
             type="button"
             onClick={() => setPage(page + 1 === currentPage ? null : page + 1)}
             disabled={page >= currentPage}
-            aria-label="ช่วงถัดไป"
+            aria-label={t("ช่วงถัดไป")}
             className="grid size-11 place-items-center rounded-xl text-ink transition hover:bg-white/60 disabled:text-muted/40 disabled:hover:bg-transparent"
           >
             <ChevronRightIcon size={22} strokeWidth={2.2} />
@@ -124,8 +125,8 @@ export function LogbookView() {
         <div className="relative mt-3 overflow-x-auto rounded-[18px] border border-line bg-surface shadow-card">
           <table className="w-full min-w-[530px] border-separate border-spacing-0 text-center">
             <caption className="sr-only">
-              ระดับน้ำตาลในเลือด {formatDateRange(start, end)} แถวคือวันที่ (เก่าอยู่บน
-              ล่าสุดอยู่ล่าง) คอลัมน์คือประเภทการตรวจและมื้ออาหาร
+              {t("ระดับน้ำตาลในเลือด")} {formatDateRange(start, end)}{" "}
+              {t("แถวคือวันที่ (เก่าอยู่บน ล่าสุดอยู่ล่าง) คอลัมน์คือประเภทการตรวจและมื้ออาหาร")}
             </caption>
             <thead>
               <tr>
@@ -137,14 +138,14 @@ export function LogbookView() {
                     "sticky left-0 z-[2] w-[68px] bg-surface px-1 text-[14px] font-semibold text-ink md:w-[80px]",
                   )}
                 >
-                  วันที่
+                  {t("วันที่")}
                 </th>
                 <th
                   colSpan={9}
                   scope="colgroup"
                   className="border-b border-line py-1.5 text-[14px] font-semibold text-ink"
                 >
-                  ระดับน้ำตาลในเลือด
+                  {t("ระดับน้ำตาลในเลือด")}
                 </th>
               </tr>
               <tr>
@@ -217,7 +218,7 @@ export function LogbookView() {
                       >
                         {dateLabel(day)}
                         {isToday ? (
-                          <span className="text-[11px] font-semibold">วันนี้</span>
+                          <span className="text-[11px] font-semibold">{t("วันนี้")}</span>
                         ) : null}
                       </span>
                     </th>
@@ -240,7 +241,7 @@ export function LogbookView() {
                               state={state}
                               future={date > todayIso}
                               href={`/record?date=${date}&meal=${meal}&type=${g.type}`}
-                              label={`${dateLabel(day)} ${TEST_TYPE_LABEL[g.type]} มื้อ${MEAL_LABEL[meal]}`}
+                              label={`${dateLabel(day)} ${TEST_TYPE_LABEL[g.type]} ${t("มื้อ{meal}", { meal: MEAL_LABEL[meal] })}`}
                             />
                           </td>
                         );
@@ -254,7 +255,7 @@ export function LogbookView() {
         </div>
 
         <p className="mt-3 px-1 text-center text-[13px] text-muted md:text-[14px]">
-          *หลังอาหารเริ่มนับเวลาเมื่อรับประทานอาหารคำแรก
+          {t("*หลังอาหารเริ่มนับเวลาเมื่อรับประทานอาหารคำแรก")}
         </p>
       </div>
     </>
@@ -268,34 +269,34 @@ function Legend() {
     <ul className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1 md:justify-start md:gap-x-7">
       <li className={item}>
         <span className={cx(swatch, "border-[1.5px] border-ok/30 bg-ok-bg")} />
-        ในเกณฑ์
+        {t("ในเกณฑ์")}
       </li>
       <li className={item}>
         <span
           className={cx(swatch, "border-[1.5px] border-high/30 bg-high-bg")}
         />
-        สูง ↑
+        {t("สูง ↑")}
       </li>
       <li className={item}>
         <span
           className={cx(swatch, "border-[1.5px] border-low/30 bg-low-bg")}
         />
-        ต่ำ ↓
+        {t("ต่ำ ↓")}
       </li>
       <li className={item}>
         <span
           className={cx(swatch, "border-[2.5px] border-missed bg-surface")}
         />
-        ลืมกรอก
+        {t("ลืมกรอก")}
       </li>
     </ul>
   );
 }
 
 const CELL_STATUS = {
-  ok: { box: "bg-ok-bg text-ok", mark: "", text: "อยู่ในเกณฑ์" },
-  high: { box: "bg-high-bg text-high", mark: "↑", text: "สูงกว่าเกณฑ์" },
-  low: { box: "bg-low-bg text-low", mark: "↓", text: "ต่ำกว่าเกณฑ์" },
+  ok: { box: "bg-ok-bg text-ok", mark: "", text: t("อยู่ในเกณฑ์") },
+  high: { box: "bg-high-bg text-high", mark: "↑", text: t("สูงกว่าเกณฑ์") },
+  low: { box: "bg-low-bg text-low", mark: "↓", text: t("ต่ำกว่าเกณฑ์") },
 } as const;
 
 function Cell({
@@ -311,7 +312,7 @@ function Cell({
 }) {
   // Not part of that day's plan: left blank, like the paper.
   if (state.kind === "none")
-    return <span className="sr-only">{label} ไม่ต้องตรวจ</span>;
+    return <span className="sr-only">{label} {t("ไม่ต้องตรวจ")}</span>;
 
   const base =
     "flex size-full items-center justify-center rounded-[8px] transition hover:brightness-[0.97] focus-visible:ring-[3px] focus-visible:ring-accent/40 focus-visible:outline-none";
@@ -337,7 +338,7 @@ function Cell({
     return (
       <Link
         href={href}
-        aria-label={`${label} ลืมกรอก`}
+        aria-label={`${label} ${t("ลืมกรอก")}`}
         className={cx(
           base,
           "border-[2.5px] border-missed bg-surface text-[20px] font-bold text-missed",
@@ -351,7 +352,7 @@ function Cell({
     return (
       <Link
         href={href}
-        aria-label={`${label} ยังไม่ได้กรอก`}
+        aria-label={`${label} ${t("ยังไม่ได้กรอก")}`}
         className={cx(base, "border-[1.5px] border-dashed border-pending-line bg-surface text-[16px] text-muted")}
       >
         +
@@ -364,7 +365,7 @@ function Cell({
       <span
         className={cx(base, "pointer-events-none text-[12px] text-muted/70 md:text-[13px]")}
       >
-        <span className="sr-only">{label} ตรวจเวลา </span>
+        <span className="sr-only">{label} {t("ตรวจเวลา")} </span>
         {state.time}
       </span>
     );
@@ -372,7 +373,7 @@ function Cell({
   return (
     <Link
       href={href}
-      aria-label={`${label} ${state.kind === "due" ? "ถึงเวลาตรวจ" : `ตรวจเวลา ${state.time}`}`}
+      aria-label={`${label} ${state.kind === "due" ? t("ถึงเวลาตรวจ") : `${t("ตรวจเวลา")} ${state.time}`}`}
       className={cx(
         base,
         "border-[1.5px] border-dashed bg-surface text-[12px] font-semibold md:text-[13px]",

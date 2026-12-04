@@ -5,13 +5,14 @@ import { errorMessage } from "@/lib/api";
 import { signOut } from "@/lib/auth";
 import { cx } from "@/lib/format";
 import { FormError } from "./ui";
+import { t } from "@/lib/i18n";
 
 export function SignOutButton({ className }: { className?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function handleClick() {
-    if (!window.confirm("ออกจากระบบ? ข้อความแชทที่บันทึกในเครื่องนี้จะถูกลบ")) return;
+    if (!window.confirm(t("ออกจากระบบ? ข้อความแชทที่บันทึกในเครื่องนี้จะถูกลบ"))) return;
     setBusy(true);
     setError("");
     try {
@@ -34,7 +35,7 @@ export function SignOutButton({ className }: { className?: string }) {
           "hover:border-accent disabled:opacity-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/40",
         )}
       >
-        ออกจากระบบ
+        {t("ออกจากระบบ")}
       </button>
     </div>
   );

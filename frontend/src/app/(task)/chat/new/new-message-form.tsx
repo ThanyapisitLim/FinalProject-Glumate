@@ -15,6 +15,7 @@ import { sendPatientMessage } from "@/lib/db";
 import { cx } from "@/lib/format";
 import { fileToThumbnail } from "@/lib/image";
 import { useRequirePatient } from "@/lib/use-require-patient";
+import { t } from "@/lib/i18n";
 
 /** Photos from the library only — no camera, no glucose attachment (handoff §5 page 10). */
 const MAX_PHOTOS = 4;
@@ -64,37 +65,37 @@ export function NewMessageForm() {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col">
-      <PageHeader title="ข้อความใหม่" backHref="/chat" width={WIDTH} />
+      <PageHeader title={t("ข้อความใหม่")} backHref="/chat" width={WIDTH} />
 
       <div className="px-4 md:px-8">
         <div
           className={cx("mx-auto w-full space-y-6 pt-5 pb-6 md:pt-7", WIDTH)}
         >
           <div>
-            <Label htmlFor="subject">หัวเรื่อง</Label>
+            <Label htmlFor="subject">{t("หัวเรื่อง")}</Label>
             <TextInput
               id="subject"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder="เช่น ค่าก่อนอาหารเช้ายังเกิน 95"
+              placeholder={t("เช่น ค่าก่อนอาหารเช้ายังเกิน 95")}
               className="h-[52px]"
             />
           </div>
           <div>
-            <Label htmlFor="body">ข้อความ</Label>
+            <Label htmlFor="body">{t("ข้อความ")}</Label>
             <textarea
               id="body"
               rows={4}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="อยากถามคุณหมอเรื่องอะไรคะ"
+              placeholder={t("อยากถามคุณหมอเรื่องอะไรคะ")}
               className={cx(inputClass, "h-auto resize-none py-3")}
             />
           </div>
 
           <div>
             <div className="mb-2 flex items-baseline justify-between">
-              <p className="text-[14px] font-semibold text-ink">แนบรูป</p>
+              <p className="text-[14px] font-semibold text-ink">{t("แนบรูป")}</p>
               <p className="text-[14px] text-muted" aria-live="polite">
                 {photos.length}/{MAX_PHOTOS}
               </p>
@@ -108,7 +109,7 @@ export function NewMessageForm() {
                   {/* eslint-disable-next-line @next/next/no-img-element -- local data URL preview */}
                   <img
                     src={src}
-                    alt={`รูปที่ ${i + 1}`}
+                    alt={t("รูปที่ {n}", { n: i + 1 })}
                     className="size-full object-cover"
                   />
                   <button
@@ -116,7 +117,7 @@ export function NewMessageForm() {
                     onClick={() =>
                       setPhotos((p) => p.filter((_, j) => j !== i))
                     }
-                    aria-label={`ลบรูปที่ ${i + 1}`}
+                    aria-label={t("ลบรูปที่ {n}", { n: i + 1 })}
                     className="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-[#6B4A5A]/85 text-white transition hover:bg-[#6B4A5A]"
                   >
                     <CloseIcon size={16} strokeWidth={2.4} />
@@ -135,7 +136,7 @@ export function NewMessageForm() {
                       <PlusIcon size={24} strokeWidth={2.2} />
                     </span>
                     <span className="px-2 text-[15px] font-bold text-accent">
-                      {busy ? "กำลังเตรียมรูป…" : "เลือกรูปจากคลัง"}
+                      {busy ? t("กำลังเตรียมรูป…") : t("เลือกรูปจากคลัง")}
                     </span>
                     <input
                       ref={fileRef}
@@ -167,7 +168,7 @@ export function NewMessageForm() {
           className={cx(primaryButtonClass, "mx-auto", WIDTH)}
         >
           <SendIcon size={22} />
-          ส่ง
+          {t("ส่ง")}
         </button>
       </div>
     </form>

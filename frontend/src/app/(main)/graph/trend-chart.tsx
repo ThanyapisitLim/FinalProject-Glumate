@@ -3,14 +3,15 @@
 import { useEffect, useState } from "react";
 import { formatShortDate, fromIsoDate } from "@/lib/format";
 import { MEAL_LABEL, type GlucoseStatus, type Meal, type Threshold } from "@/lib/glucose";
+import { t } from "@/lib/i18n";
 
 export type TrendPoint = { id: string; date: string; meal: Meal; value: number; status: GlucoseStatus };
 
 // Status colours from the handoff (graph dots): green = in range, orange = high.
 const DOT: Record<GlucoseStatus, string> = { ok: "#12A150", high: "#F08C00", low: "#1D5BB8" };
-const LINE = "#D9AFC0";
-const GRID = "#F3E3EA";
-const AXIS_TEXT = "#6B5A6E";
+const LINE = "var(--color-pending-line)";
+const GRID = "var(--color-divider)";
+const AXIS_TEXT = "var(--color-muted)";
 const BAND = "#E3F7EC";
 const TARGET = "#0B7A4B";
 
@@ -48,8 +49,8 @@ export function TrendChart({ points, threshold }: { points: TrendPoint[]; thresh
   const bandTop = y(threshold.max);
   const bandBottom = y(threshold.min);
   const targetLabel = threshold.maxInclusive
-    ? `เป้า ${threshold.min}–${threshold.max}`
-    : `เป้า < ${threshold.max}`;
+    ? `${t("เป้า")} ${threshold.min}–${threshold.max}`
+    : `${t("เป้า")} < ${threshold.max}`;
 
   // One date label per day (at its first point), skipped when it would crowd the previous one.
   const dateLabels: { x: number; text: string }[] = [];
@@ -70,7 +71,7 @@ export function TrendChart({ points, threshold }: { points: TrendPoint[]; thresh
           width={width}
           height={height}
           role="img"
-          aria-label={`กราฟค่าน้ำตาล ${points.length} ค่า ${targetLabel} mg/dL`}
+          aria-label={t("กราฟค่าน้ำตาล {n} ค่า {target} mg/dL", { n: points.length, target: targetLabel })}
           className="block overflow-visible"
         >
           {/* target band + gridlines */}
@@ -121,12 +122,12 @@ export function TrendChart({ points, threshold }: { points: TrendPoint[]; thresh
 
       {/* Screen-reader alternative to the chart */}
       <table className="sr-only">
-        <caption>ค่าน้ำตาลในกราฟ</caption>
+        <caption>{t("ค่าน้ำตาลในกราฟ")}</caption>
         <thead>
           <tr>
-            <th scope="col">วันที่</th>
-            <th scope="col">มื้อ</th>
-            <th scope="col">ค่า (mg/dL)</th>
+            <th scope="col">{t("วันที่")}</th>
+            <th scope="col">{t("มื้อ")}</th>
+            <th scope="col">{t("ค่า (mg/dL)")}</th>
           </tr>
         </thead>
         <tbody>
@@ -135,7 +136,7 @@ export function TrendChart({ points, threshold }: { points: TrendPoint[]; thresh
               <td>{formatShortDate(fromIsoDate(p.date))}</td>
               <td>{MEAL_LABEL[p.meal]}</td>
               <td>
-                {p.value} {p.status === "ok" ? "ในเกณฑ์" : p.status === "high" ? "สูงกว่าเกณฑ์" : "ต่ำกว่าเกณฑ์"}
+                {p.value} {p.status === "ok" ? t("ในเกณฑ์") : p.status === "high" ? t("สูงกว่าเกณฑ์") : t("ต่ำกว่าเกณฑ์")}
               </td>
             </tr>
           ))}

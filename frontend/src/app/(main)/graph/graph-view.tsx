@@ -10,13 +10,14 @@ import { useLogbook } from "@/lib/logbook";
 import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { TrendChart, type TrendPoint } from "./trend-chart";
+import { t } from "@/lib/i18n";
 
 /** Rolling window ending today (logbook pages are counted from the plan's first day instead). */
 const RANGE_DAYS = 16;
 const TEST_TYPES: { value: TestType; label: string }[] = [
-  { value: "pre", label: "ก่อนอาหาร" },
-  { value: "pp1h", label: "หลัง 1 ชม." },
-  { value: "pp2h", label: "หลัง 2 ชม." },
+  { value: "pre", label: t("ก่อนอาหาร") },
+  { value: "pp1h", label: t("หลัง 1 ชม.") },
+  { value: "pp2h", label: t("หลัง 2 ชม.") },
 ];
 
 export function GraphView() {
@@ -56,13 +57,13 @@ export function GraphView() {
 
   return (
     <>
-      <PageHeader title="กราฟข้อมูลของฉัน" subtitle={formatDateRange(start, now)} />
+      <PageHeader title={t("กราฟข้อมูลของฉัน")} subtitle={formatDateRange(start, now)} />
 
       <div className={cx(CONTENT_WIDTH, "space-y-4 px-4 pt-4 md:space-y-6 md:px-8 md:pt-6")}>
         <ul className="grid grid-cols-3 gap-3 md:gap-4">
-          <Stat value={String(daysRecorded)} label="วันที่บันทึก" />
-          <Stat value={String(inRange.length)} label="ค่าที่บันทึก" />
-          <Stat value={okPct === null ? "–" : `${okPct}%`} label="ในเกณฑ์" tone="ok" />
+          <Stat value={String(daysRecorded)} label={t("วันที่บันทึก")} />
+          <Stat value={String(inRange.length)} label={t("ค่าที่บันทึก")} />
+          <Stat value={okPct === null ? "–" : `${okPct}%`} label={t("ในเกณฑ์")} tone="ok" />
         </ul>
 
         <section
@@ -76,7 +77,7 @@ export function GraphView() {
             <span className="text-[14px] text-muted">mg/dL</span>
           </div>
           <div className="mt-4 md:max-w-[480px]">
-            <Segmented label="ประเภทการตรวจ" options={TEST_TYPES} value={testType} onChange={setTestType} />
+            <Segmented label={t("ประเภทการตรวจ")} options={TEST_TYPES} value={testType} onChange={setTestType} />
           </div>
 
           <div className="mt-5">
@@ -84,7 +85,7 @@ export function GraphView() {
               <TrendChart points={points} threshold={threshold} />
             ) : (
               <p className="flex h-[220px] items-center justify-center rounded-2xl bg-tint-1/60 text-[15px] text-muted">
-                ยังไม่มีค่าประเภทนี้ในช่วงนี้
+                {t("ยังไม่มีค่าประเภทนี้ในช่วงนี้")}
               </p>
             )}
           </div>
@@ -92,21 +93,21 @@ export function GraphView() {
           <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[14px] text-body md:text-[15px]">
             <li className="flex items-center gap-2">
               <span className="size-3 rounded-full bg-[#12A150]" />
-              ในเกณฑ์
+              {t("ในเกณฑ์")}
             </li>
             <li className="flex items-center gap-2">
               <span className="size-3 rounded-full bg-[#F08C00]" />
-              สูงกว่าเกณฑ์
+              {t("สูงกว่าเกณฑ์")}
             </li>
             {points.some((p) => p.status === "low") ? (
               <li className="flex items-center gap-2">
                 <span className="size-3 rounded-full bg-low" />
-                ต่ำกว่าเกณฑ์
+                {t("ต่ำกว่าเกณฑ์")}
               </li>
             ) : null}
             <li className="flex items-center gap-2">
               <span className="h-0 w-4 border-t-2 border-dashed border-ok" />
-              เป้าหมาย {thresholdLabel(threshold)}
+              {t("เป้าหมาย")} {thresholdLabel(threshold)}
             </li>
           </ul>
         </section>

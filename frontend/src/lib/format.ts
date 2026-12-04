@@ -1,3 +1,5 @@
+import { lang, t } from "./i18n";
+
 export const onlyDigits = (s: string) => s.replace(/\D/g, "");
 
 export function cx(...classes: (string | false | null | undefined)[]) {
@@ -18,7 +20,7 @@ export function maskPhone(phone: string) {
   return `${d.slice(0, 3)}-XXX-${d.slice(6)}`;
 }
 
-/** Masks typing into dd/mm/yyyy (Buddhist-era year, as Thai patients write it). */
+/** Masks typing into dd/mm/yyyy. */
 export function formatDateInput(raw: string) {
   const d = onlyDigits(raw).slice(0, 8);
   if (d.length <= 2) return d;
@@ -26,13 +28,17 @@ export function formatDateInput(raw: string) {
   return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
 }
 
-/** Parses dd/mm/yyyy (B.E.) into a local Date, or null when incomplete/invalid. */
-export function parseThaiDate(value: string): Date | null {
+/**
+ * Parses dd/mm/yyyy into a local Date, or null when incomplete/invalid. Accepts both eras whatever the
+ * language: a year from 2400 on can only be Buddhist-era here.
+ */
+export function parseDateInput(value: string): Date | null {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
   if (!m) return null;
   const day = Number(m[1]);
   const month = Number(m[2]) - 1;
-  const year = Number(m[3]) - 543;
+  const typedYear = Number(m[3]);
+  const year = typedYear >= 2400 ? typedYear - 543 : typedYear;
   const date = new Date(year, month, day);
   if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
     return null;
@@ -57,14 +63,18 @@ export function calcBmi(weightKg: number, heightCm: number) {
 
 /** Asian BMI cut-offs */
 export function bmiLabel(bmi: number) {
-  if (bmi < 18.5) return "น้ำหนักน้อย";
-  if (bmi < 23) return "ปกติ";
-  if (bmi < 25) return "น้ำหนักเกิน";
-  return "อ้วน";
+  if (bmi < 18.5) return t("น้ำหนักน้อย");
+  if (bmi < 23) return t("ปกติ");
+  if (bmi < 25) return t("น้ำหนักเกิน");
+  return t("อ้วน");
 }
 
-const shortDate = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short" });
-const timeFmt = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit", hour12: false });
+/** English dates use the Gregorian year, Thai ones the Buddhist-era year. */
+const LOCALE = lang === "en" ? "en-GB" : "th-TH";
+export const YEAR_OFFSET = lang === "en" ? 0 : 543;
+
+const shortDate = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short" });
+const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false });
 
 export const formatShortDate = (d: Date) => shortDate.format(d);
 export const formatTime = (d: Date) => timeFmt.format(d);
@@ -80,8 +90,8 @@ export function daysBetween(a: Date, b: Date) {
 /** "เมื่อวาน 17:05", "วันนี้ 09:12", or "21 พ.ค." */
 export function formatRelative(d: Date, now: Date) {
   const diff = daysBetween(d, now);
-  if (diff === 0) return `วันนี้ ${formatTime(d)}`;
-  if (diff === 1) return `เมื่อวาน ${formatTime(d)}`;
+  if (diff === 0) return `${t("วันนี้")} ${formatTime(d)}`;
+  if (diff === 1) return `${t("เมื่อวาน")} ${formatTime(d)}`;
   return formatShortDate(d);
 }
 
@@ -105,11 +115,9 @@ export function addDays(d: Date, n: number) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 }
 
-export const DOW_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
-
-const dateWithYear = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric" });
-const weekdayLong = new Intl.DateTimeFormat("th-TH", { weekday: "long" });
-const monthShort = new Intl.DateTimeFormat("th-TH", { month: "short" });
+const dateWithYear = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "short", year: "numeric" });
+const weekdayLong = new Intl.DateTimeFormat(LOCALE, { weekday: "long" });
+const monthShort = new Intl.DateTimeFormat(LOCALE, { month: "short" });
 
 /** "23 พ.ค. 2569" */
 export const formatDateYear = (d: Date) => dateWithYear.format(d);
@@ -120,7 +128,7 @@ export const formatFullDate = (d: Date) => `${weekdayLong.format(d)} ${dateWithY
 
 /** "8 – 23 พ.ค. 2569", "28 เม.ย. – 13 พ.ค. 2569" */
 export function formatDateRange(from: Date, to: Date) {
-  const beYear = (d: Date) => d.getFullYear() + 543;
+  const beYear = (d: Date) => d.getFullYear() + YEAR_OFFSET;
   if (from.getFullYear() !== to.getFullYear()) {
     return `${formatDateYear(from)} – ${formatDateYear(to)}`;
   }
@@ -133,8 +141,8 @@ export function formatDateRange(from: Date, to: Date) {
 /** "วันนี้", "เมื่อวาน", or "29 พ.ย." */
 export function formatDayLabel(d: Date, now: Date) {
   const diff = daysBetween(d, now);
-  if (diff === 0) return "วันนี้";
-  if (diff === 1) return "เมื่อวาน";
+  if (diff === 0) return t("วันนี้");
+  if (diff === 1) return t("เมื่อวาน");
   return formatShortDate(d);
 }
 

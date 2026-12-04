@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 export type TestType = "pre" | "pp1h" | "pp2h";
 export type Meal = "breakfast" | "lunch" | "dinner";
 export type GlucoseStatus = "ok" | "high" | "low";
@@ -5,15 +7,15 @@ export type GlucoseStatus = "ok" | "high" | "low";
 export const MEALS: Meal[] = ["breakfast", "lunch", "dinner"];
 
 export const MEAL_LABEL: Record<Meal, string> = {
-  breakfast: "เช้า",
-  lunch: "กลางวัน",
-  dinner: "เย็น",
+  breakfast: t("เช้า"),
+  lunch: t("กลางวัน"),
+  dinner: t("เย็น"),
 };
 
 export const TEST_TYPE_LABEL: Record<TestType, string> = {
-  pre: "ก่อนอาหาร",
-  pp1h: "หลังอาหาร 1 ชม.",
-  pp2h: "หลังอาหาร 2 ชม.",
+  pre: t("ก่อนอาหาร"),
+  pp1h: t("หลังอาหาร 1 ชม."),
+  pp2h: t("หลังอาหาร 2 ชม."),
 };
 
 export type Threshold = { min: number; max: number; maxInclusive: boolean };

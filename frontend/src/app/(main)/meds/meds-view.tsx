@@ -9,6 +9,7 @@ import { markSeen } from "@/lib/db";
 import { cx, formatDateYear } from "@/lib/format";
 import { usePrescriptions } from "@/lib/prescriptions";
 import { useRequirePatient } from "@/lib/use-require-patient";
+import { t } from "@/lib/i18n";
 
 export function MedsView() {
   use(browser("Prescriptions are loaded in the browser and kept in memory."));
@@ -28,12 +29,12 @@ export function MedsView() {
       )}
     >
       <h1 className="px-1 text-[26px] font-bold text-ink md:text-[30px]">
-        ยาจากคุณหมอ
+        {t("ยาจากคุณหมอ")}
       </h1>
 
       {prescriptions.length === 0 ? (
         <p className="mt-5 rounded-[22px] bg-surface px-5 py-10 text-center text-[16px] text-muted shadow-card">
-          ยังไม่มีคำสั่งยา
+          {t("ยังไม่มีคำสั่งยา")}
         </p>
       ) : null}
 
@@ -75,7 +76,7 @@ export function MedsView() {
                         {item.doseUnits}
                       </span>
                       <span className="ml-1 text-[14px] font-semibold">
-                        ยูนิต
+                        {t("ยูนิต")}
                       </span>
                     </span>
                   </li>

@@ -18,6 +18,7 @@ import { useAccount } from "./auth";
 import { deleteDemoReading, saveDemoReading, type Db } from "./db";
 import { DEFAULT_THRESHOLDS, type Meal, type TestType, type Threshold } from "./glucose";
 import { useDb } from "./use-storage";
+import { t } from "./i18n";
 
 export type Reading = {
   id: string;
@@ -143,7 +144,7 @@ export async function saveReading(input: Omit<Reading, "id">, demo?: boolean): P
     if (photo?.startsWith("data:")) saved = fromApi(await putReadingPhoto(saved.id, photo));
     else if (!photo && saved.photo) saved = fromApi(await deleteReadingPhoto(saved.id));
   } catch {
-    throw new PhotoError("บันทึกค่าน้ำตาลแล้ว แต่จัดการรูปไม่สำเร็จ กดบันทึกอีกครั้งเพื่อลองใหม่");
+    throw new PhotoError(t("บันทึกค่าน้ำตาลแล้ว แต่จัดการรูปไม่สำเร็จ กดบันทึกอีกครั้งเพื่อลองใหม่"));
   }
   replace(saved);
   return saved;
