@@ -37,7 +37,7 @@ export const requestOtp: RequestHandler = async (req, res) => {
   const account = `login:${hn}|${phone}`;
   checkRequestLimit(account);
   const { challengeId, code, ref } = createChallenge(account, patient?.id ?? null);
-  if (patient) deliverOtp(patient, ref, code);
+  if (patient) deliverOtp(patient, hn, ref, code);
   res.json({ next: "otp", challengeId, ref, channel: otpChannel });
 };
 

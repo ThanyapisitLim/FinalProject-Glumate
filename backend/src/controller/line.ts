@@ -9,7 +9,7 @@ import type { RequestHandler } from "express";
 import { getProfile, findPatientByLogin, linkLine } from "../model/patient.js";
 import { HttpError } from "../utils/http-error.js";
 import { finishLogin, lineLoginEnabled, startLogin } from "../utils/line.js";
-import { checkRequestLimit, createChallenge, verifyChallenge } from "../utils/otp.js";
+import { checkRequestLimit, createChallenge, devLogCode, verifyChallenge } from "../utils/otp.js";
 import { lineLink, lineOauth, setSessionCookie } from "../utils/session.js";
 import { parseLogin } from "./auth.js";
 
@@ -62,11 +62,13 @@ export const requestLink: RequestHandler = async (req, res) => {
   const account = `link:${hn}|${phone}`;
   checkRequestLimit(account);
   const patient = await findPatientByLogin(hn, phone);
-  const { challengeId, ref } = createChallenge(account, patient?.id ?? null, {
+  const { challengeId, ref, code } = createChallenge(account, patient?.id ?? null, {
     lineUserId: line.sub,
     lineName: line.name,
     linePicture: line.picture,
   });
+  // ยังไม่มีหน้าแพทย์ไว้แสดงรหัส: ตอน dev ดูจาก terminal แทน
+  if (patient) devLogCode("link", hn, ref, code);
   res.json({ challengeId, ref });
 };
 

@@ -118,6 +118,13 @@ function configuredChannel(): OtpChannel | null {
 /** ตั้งใน .env · เปลี่ยนช่องทางได้โดยไม่ต้องแก้หน้าจอ (เพิ่ม "sms" ได้ในอนาคต) */
 export const otpChannel = configuredChannel();
 
+/** OTP_DEV_LOG=true นอก production: พิมพ์ทุกรหัสลง terminal ด้วย (รวมรหัสเชื่อม LINE) ไว้ทดสอบเอง */
+const devLog = process.env.OTP_DEV_LOG === "true" && process.env.NODE_ENV !== "production";
+
+export function devLogCode(kind: "login" | "link", hn: string, ref: string, code: string, force = false) {
+  if (devLog || force) console.log(`[dev only] ${kind === "link" ? "LINE link code" : "OTP"} HN ${hn} ref ${ref}: ${code}`);
+}
+
 export function assertOtpDelivery() {
   if (!otpChannel) throw new HttpError(503, "ยังไม่เปิดให้ส่งรหัส OTP กรุณาติดต่อคลินิก");
 }
@@ -126,10 +133,10 @@ export function assertOtpDelivery() {
  * ไม่รอผลการส่ง: ถ้ารอ คำตอบของ HN ที่มีจริงจะช้ากว่า HN ที่ไม่มี แล้วเดาได้ว่าใครเป็นผู้ป่วย
  * ผู้ป่วยที่ยังไม่ผูก LINE จะไม่ได้รับรหัส (ต้องไปผูกที่คลินิกก่อน)
  */
-export function deliverOtp(to: { lineUserId: string | null }, ref: string, code: string) {
-  if (otpChannel === "log") {
-    console.log(`[dev only] OTP ref ${ref}: ${code}`);
-  } else if (otpChannel === "line" && to.lineUserId) {
+export function deliverOtp(to: { lineUserId: string | null }, hn: string, ref: string, code: string) {
+  // OTP_CHANNEL=log เปิดได้เฉพาะนอก production อยู่แล้ว (configuredChannel)
+  devLogCode("login", hn, ref, code, otpChannel === "log");
+  if (otpChannel === "line" && to.lineUserId) {
     const text = `รหัส OTP Glumate: ${code}\nRef: ${ref} · ใช้ได้ 5 นาที\nห้ามบอกรหัสนี้กับผู้อื่น รวมถึงเจ้าหน้าที่`;
     pushText(to.lineUserId, text).catch((err: Error) => console.error("OTP push to LINE failed:", err.message));
   }
