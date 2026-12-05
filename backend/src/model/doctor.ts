@@ -4,10 +4,10 @@ export type Doctor = { id: string; name: string; email: string };
 
 const NAME = "concat_ws(' ', concat(prefix, first_name), last_name)";
 
-/** รวม password_hash ไว้ตรวจรหัส · ห้ามส่งออกไปนอก controller */
+/** แพทย์ที่ใช้อีเมลนี้เข้า dashboard (Google Sign-In) · null = ไม่ได้รับสิทธิ์ */
 export async function findDoctorByEmail(email: string) {
-  const { rows } = await pool.query<Doctor & { passwordHash: string | null }>(
-    `SELECT id, ${NAME} AS name, email, password_hash AS "passwordHash" FROM doctors WHERE email = $1`,
+  const { rows } = await pool.query<Doctor>(
+    `SELECT id, ${NAME} AS name, email FROM doctors WHERE email = $1`,
     [email],
   );
   return rows[0] ?? null;
@@ -48,10 +48,7 @@ export async function unlinkLine(doctorId: string, patientId: string) {
   return rowCount === 1;
 }
 
-export async function setDoctorLogin(doctorId: string, email: string, passwordHash: string) {
-  await pool.query("UPDATE doctors SET email = $2, password_hash = $3 WHERE id = $1", [
-    doctorId,
-    email,
-    passwordHash,
-  ]);
+/** อีเมล Google ที่แพทย์ใช้เข้า dashboard · null = ปิดสิทธิ์ (session เดิมหลุดทันที ดู middleware/require-doctor.ts) */
+export async function setDoctorEmail(doctorId: string, email: string | null) {
+  await pool.query("UPDATE doctors SET email = $2 WHERE id = $1", [doctorId, email]);
 }

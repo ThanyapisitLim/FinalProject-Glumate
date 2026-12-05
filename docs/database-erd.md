@@ -29,8 +29,7 @@ erDiagram
         varchar prefix "พญ. / นพ."
         varchar first_name
         varchar last_name
-        varchar email UK "login dashboard (ตัวพิมพ์เล็ก)"
-        text password_hash "scrypt"
+        varchar email UK "Google Sign-In เข้า dashboard (ตัวพิมพ์เล็ก)"
         timestamptz created_at
     }
 

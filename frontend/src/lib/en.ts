@@ -26,7 +26,6 @@ export const EN: Record<string, string> = {
   ไฟล์ใหญ่เกินไป: "The files are too large",
   "Dashboard แพทย์": "Doctor dashboard",
   เข้าสู่ระบบแพทย์: "Doctor sign-in",
-  อีเมลหรือรหัสผ่าน: "Email or password",
   "ลองผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่": "Too many wrong attempts. Please wait 15 minutes and try again.",
   "เชื่อม LINE": "Link LINE",
   "เชื่อม LINE ครั้งแรก": "Link LINE (first time)",

@@ -3,37 +3,9 @@ import { findDoctorByEmail, listPatients, unlinkLine } from "../model/doctor.js"
 import { finishGoogleLogin, googleLoginEnabled, startGoogleLogin } from "../utils/google.js";
 import { HttpError } from "../utils/http-error.js";
 import { pendingLinkRequests } from "../utils/otp.js";
-import { verifyPassword } from "../utils/password.js";
 import { doctorSession, googleOauth } from "../utils/session.js";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const FAIL_WINDOW_MS = 15 * 60 * 1000;
-const MAX_FAILS = 5;
-/** รหัสผิดติดกันต่ออีเมล (หน่วยความจำ: หายเมื่อ restart เหมือน OTP) */
-const fails = new Map<string, number[]>();
-
-export const doctorLogin: RequestHandler = async (req, res) => {
-  const { email, password } = req.body ?? {};
-  if (typeof email !== "string" || typeof password !== "string" || email.length > 255 || password.length > 200) {
-    throw new HttpError(400, "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
-  }
-  const key = email.trim().toLowerCase();
-  const now = Date.now();
-  const recent = (fails.get(key) ?? []).filter((t) => t > now - FAIL_WINDOW_MS);
-  if (recent.length >= MAX_FAILS) throw new HttpError(429, "ลองผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่");
-
-  const doctor = await findDoctorByEmail(key);
-  // ตรวจรหัสเสมอแม้ไม่พบอีเมล เวลาตอบจึงไม่บอกว่าอีเมลไหนมีอยู่
-  const ok = await verifyPassword(password, doctor?.passwordHash ?? null);
-  if (!doctor || !ok) {
-    fails.set(key, [...recent, now]);
-    throw new HttpError(401, "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
-  }
-  fails.delete(key);
-  doctorSession.set(res, doctor.id, { email: doctor.email });
-  res.json({ id: doctor.id, name: doctor.name, email: doctor.email });
-};
-
 const LOGIN_PAGE = "/doctor/login";
 
 /** GET /api/doctor/google/login → หน้าเลือกบัญชี Google */

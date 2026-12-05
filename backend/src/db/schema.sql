@@ -19,9 +19,8 @@ CREATE TABLE doctors (
   prefix     varchar(20),
   first_name varchar(100) NOT NULL,
   last_name  varchar(100) NOT NULL,
-  -- login dashboard: NULL = ยังเข้าระบบไม่ได้ (ตั้งด้วย npm run doctor:login)
-  email         varchar(255) UNIQUE CHECK (email = lower(email)),
-  password_hash text, -- scrypt ดู src/utils/password.ts
+  -- อีเมล Google ที่ใช้เข้า dashboard: NULL = ยังเข้าระบบไม่ได้ (ตั้งด้วย npm run doctor:email)
+  email      varchar(255) UNIQUE CHECK (email = lower(email)),
   created_at timestamptz  NOT NULL DEFAULT now()
 );
 
