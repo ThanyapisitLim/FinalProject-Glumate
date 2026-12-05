@@ -1,6 +1,6 @@
 # Glumate — ER Diagram (ร่างสำหรับรีวิว)
 
-> อ้างอิง: `glumate-handoff.md` (หัวข้อ 5–7) และ UI ใน `ui/Glumate uxui/`
+> อ้างอิง: `glumate-handoff.md` (หัวข้อ 5–7) และ UI ใน `ui/patient/` (แอปผู้ป่วย) กับ `ui/doctor/` (dashboard แพทย์)
 > ขอบเขต: ฝั่งผู้ป่วย (เฟสนี้) + ข้อมูลแพทย์เท่าที่ฝั่งผู้ป่วยต้องใช้ (ชื่อแพทย์ในยา/แชท)
 > สมมติใช้ **PostgreSQL** (มี enum และ array) — ถ้าเปลี่ยน DB ค่อยปรับ type
 
