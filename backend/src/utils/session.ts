@@ -36,14 +36,24 @@ function cookieToken<T extends object>(name: string, audience: string, seconds: 
 
 /** session ผู้ป่วย 7 วัน */
 export const patientSession = cookieToken("glumate_session", "patient", 7 * 24 * 60 * 60);
-/** session แพทย์ 12 ชั่วโมง (1 กะ) */
-export const doctorSession = cookieToken("glumate_doctor", "doctor", 12 * 60 * 60);
+/**
+ * session แพทย์ 12 ชั่วโมง (1 กะ) · เก็บอีเมลที่ใช้เข้าระบบไว้ด้วย ทุก request ตรวจกับ doctors.email อีกครั้ง
+ * (middleware/require-doctor.ts) ผู้ดูแลระบบลบหรือเปลี่ยนอีเมลแล้วจึงหลุดทันที ไม่ต้องรอ session หมดอายุ
+ */
+export const doctorSession = cookieToken<{ email: string }>("glumate_doctor", "doctor", 12 * 60 * 60);
 /** state / nonce / PKCE ระหว่างไปหน้า LINE · subject = state */
 export const lineOauth = cookieToken<{ nonce: string; verifier: string }>(
   "glumate_line_oauth",
   "line-oauth",
   10 * 60,
   { sameSite: "lax", path: "/api/line" },
+);
+/** state / nonce / PKCE ระหว่างไปหน้า Google (login แพทย์) · subject = state */
+export const googleOauth = cookieToken<{ nonce: string; verifier: string }>(
+  "glumate_google_oauth",
+  "google-oauth",
+  10 * 60,
+  { sameSite: "lax", path: "/api/doctor/google" },
 );
 /** บัญชี LINE ที่เพิ่งยืนยัน รอผูกกับ HN ที่คลินิก · subject = LINE user id */
 export const lineLink = cookieToken<{ name: string; picture: string | null }>(

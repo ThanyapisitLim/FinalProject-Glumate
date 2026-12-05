@@ -2,11 +2,13 @@ import { raw, Router } from "express";
 import { logout, requestOtp, verifyOtp } from "../controller/auth.js";
 import {
   deletePatientLine,
+  doctorGoogleCallback,
   doctorLogin,
   doctorLogout,
   getDoctorMe,
   getDoctorPatients,
   getLinkRequests,
+  startDoctorGoogleLogin,
 } from "../controller/doctor.js";
 import { getLinkStatus, lineCallback, requestLink, startLineLogin, verifyLink } from "../controller/line.js";
 import { deletePhoto, getLogbook, getPhoto, putPhoto, putReading, removeReading } from "../controller/logbook.js";
@@ -61,6 +63,8 @@ api.get("/support", requirePatient, getSupportStatus);
 api.post("/support", requirePatient, postSupport);
 
 // Dashboard แพทย์
+api.get("/doctor/google/login", startDoctorGoogleLogin);
+api.get("/doctor/google/callback", doctorGoogleCallback);
 api.post("/doctor/login", doctorLogin);
 api.post("/doctor/logout", doctorLogout);
 api.get("/doctor/me", requireDoctor, getDoctorMe);
