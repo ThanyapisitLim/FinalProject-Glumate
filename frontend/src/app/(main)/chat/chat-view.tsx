@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, use, useEffect } from "react";
+import { Fragment, use, useEffect, useState } from "react";
 import { browser } from "react-dom";
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SyringeIcon } from "@/components/icons";
 import { RxChangeBadges } from "@/components/rx-change-badge";
@@ -30,6 +30,8 @@ export function ChatView() {
   // The "คำสั่งยาใหม่" cards say what changed in each prescription.
   const prescriptions = usePrescriptions();
   const now = new Date(useNow(30_000));
+  // Only messages that arrive while the chat is open slide in, so opening it doesn't flicker.
+  const [openedAt] = useState(() => Date.now());
 
   // Oldest first, as the API sends them.
   const items = chat.messages;
@@ -98,7 +100,9 @@ export function ChatView() {
                 </span>
               </li>
             ) : null}
-            <li>{renderItem(item, chat.doctor, prescriptions)}</li>
+            <li className={new Date(item.at).getTime() > openedAt ? "animate-message-in" : undefined}>
+              {renderItem(item, chat.doctor, prescriptions)}
+            </li>
           </Fragment>
         ))}
       </ol>

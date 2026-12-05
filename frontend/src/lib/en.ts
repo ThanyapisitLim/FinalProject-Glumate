@@ -291,6 +291,8 @@ export const EN: Record<string, string> = {
   บันทึกค่า: "Record",
   ปรับยา: "Medication changed",
   คำสั่งยาใหม่: "New prescription",
+  บันทึกค่าแล้ว: "Saved",
+  ลบค่าแล้ว: "Deleted",
   เริ่มยา: "Start",
   ยาใหม่: "New",
   เหมือนเดิม: "No change",

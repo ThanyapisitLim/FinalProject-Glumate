@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "ข้อกำหนดการใ
 
 export default function Page() {
   return (
-    <main className="flex flex-1 flex-col">
+    <main className="flex flex-1 flex-col animate-page-in">
       <Suspense fallback={null}>
         <DocView title="ข้อกำหนดการใช้งาน" doc={TERMS} draft />
       </Suspense>

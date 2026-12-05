@@ -8,7 +8,7 @@ import { ChevronLeftIcon } from "@/components/icons";
 import { OTP_LENGTH, OtpInput } from "@/components/otp-input";
 import { FormError, primaryButtonClass } from "@/components/ui";
 import { errorMessage, requestOtp, verifyOtp } from "@/lib/api";
-import { maskPhone } from "@/lib/format";
+import { cx, maskPhone } from "@/lib/format";
 import { clearPendingLogin, setPendingLogin } from "@/lib/storage";
 import { useNow } from "@/lib/use-now";
 import { usePendingLogin } from "@/lib/use-storage";
@@ -24,6 +24,8 @@ export function OtpForm() {
   const [code, setCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // The code boxes shake once on a wrong code.
+  const [shaking, setShaking] = useState(false);
   const now = useNow(1000);
 
   if (!pending) {
@@ -70,6 +72,7 @@ export function OtpForm() {
       window.location.replace(me.registeredAt ? "/home" : "/register");
     } catch (err) {
       setError(errorMessage(err));
+      setShaking(true);
       setCode("");
       setSubmitting(false);
       inputRef.current?.focus();
@@ -98,7 +101,7 @@ export function OtpForm() {
         </p>
       )}
 
-      <div className="mt-8">
+      <div className={cx("mt-8", shaking && "animate-shake")} onAnimationEnd={() => setShaking(false)}>
         <OtpInput value={code} onChange={setCode} inputRef={inputRef} />
       </div>
       <p className="mt-3 text-[14px] text-muted">Ref: {pending.ref}</p>

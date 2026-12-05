@@ -68,6 +68,8 @@ export function TrendChart({ points, threshold }: { points: TrendPoint[]; thresh
     <div ref={setEl} className="w-full">
       {width > 0 ? (
         <svg
+          // A new set of points (another test type or range) draws again.
+          key={points.map((p) => p.id).join()}
           width={width}
           height={height}
           role="img"
@@ -97,7 +99,18 @@ export function TrendChart({ points, threshold }: { points: TrendPoint[]; thresh
           />
 
           {/* series */}
-          <path d={path} fill="none" stroke={LINE} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {/* The line draws from left to right, then each dot pops in along it. */}
+          <path
+            d={path}
+            fill="none"
+            stroke={LINE}
+            strokeWidth={2}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray={1}
+            className="animate-draw"
+          />
           {points.map((p, i) => (
             <circle
               key={p.id}
@@ -107,6 +120,12 @@ export function TrendChart({ points, threshold }: { points: TrendPoint[]; thresh
               fill={DOT[p.status]}
               stroke="#fff"
               strokeWidth={2}
+              className="animate-pop"
+              style={{
+                transformBox: "fill-box",
+                transformOrigin: "center",
+                animationDelay: `${150 + (points.length > 1 ? (i / (points.length - 1)) * 650 : 0)}ms`,
+              }}
             />
           ))}
 

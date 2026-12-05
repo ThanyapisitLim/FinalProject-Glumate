@@ -113,12 +113,12 @@ function BottomNav({ isActive }: { isActive: IsActive }) {
                 {active ? (
                   <>
                     {/* raised bubble */}
-                    <span className="absolute -top-[22px] left-1/2 grid size-[70px] -translate-x-1/2 place-items-center rounded-full bg-surface shadow-[0_-6px_14px_-8px_rgba(120,40,80,0.18)] max-[359px]:size-[62px]">
+                    <span className="absolute -top-[22px] left-1/2 grid size-[70px] -translate-x-1/2 animate-tab-pop place-items-center rounded-full bg-surface shadow-[0_-6px_14px_-8px_rgba(120,40,80,0.18)] max-[359px]:size-[62px]">
                       <span className="grid size-[50px] place-items-center rounded-full bg-primary text-on-primary max-[359px]:size-[44px]">
                         <Icon size={24} strokeWidth={2} />
                       </span>
                     </span>
-                    <span className="relative font-bold whitespace-nowrap text-accent-hover">
+                    <span className="relative animate-rise font-bold whitespace-nowrap text-accent-hover">
                       <TabLabel label={label} short={short} />
                     </span>
                   </>

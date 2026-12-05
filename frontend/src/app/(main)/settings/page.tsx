@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "ตั้งค่า" };
 
 export default function SettingsPage() {
   return (
-    <main className="flex flex-1 flex-col">
+    <main className="flex flex-1 flex-col animate-page-in">
       <Suspense fallback={null}>
         <SettingsView />
       </Suspense>

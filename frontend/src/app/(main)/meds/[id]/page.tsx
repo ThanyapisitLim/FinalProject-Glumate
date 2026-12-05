@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "รายละเอียดคำ
 
 export default function PrescriptionPage({ params }: PageProps<"/meds/[id]">) {
   return (
-    <main className="flex flex-1 flex-col">
+    <main className="flex flex-1 flex-col animate-page-in">
       <Suspense fallback={null}>
         <PrescriptionDetail params={params} />
       </Suspense>

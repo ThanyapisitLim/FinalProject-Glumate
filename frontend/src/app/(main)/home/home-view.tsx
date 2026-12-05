@@ -11,6 +11,7 @@ import {
   UserIcon,
 } from "@/components/icons";
 import { CONTENT_WIDTH, primaryButtonClass } from "@/components/ui";
+import { useJustSaved } from "@/lib/flash";
 import { useChat } from "@/lib/chat";
 import {
   addDays,
@@ -160,7 +161,7 @@ export function HomeView() {
       >
         <section
           aria-labelledby="today-title"
-          className="rounded-[22px] bg-surface p-4 shadow-card md:rounded-[24px] md:p-6"
+          className="animate-rise rounded-[22px] bg-surface p-4 shadow-card md:rounded-[24px] md:p-6"
         >
           <h2
             id="today-title"
@@ -170,8 +171,9 @@ export function HomeView() {
           </h2>
 
           <ul className="mt-4 grid grid-cols-3 gap-2.5 md:mt-5 md:gap-4">
-            {slots.map((s) => (
-              <li key={s.meal}>
+            {slots.map((s, i) => (
+              // The three meals pop in one after another.
+              <li key={s.meal} className="animate-pop" style={{ animationDelay: `${120 + i * 70}ms` }}>
                 <Link
                   href={`/record?date=${today}&meal=${s.meal}&type=${testType}`}
                   className="block rounded-2xl focus-visible:ring-[3px] focus-visible:ring-accent/30 focus-visible:outline-none md:rounded-[20px]"
@@ -204,7 +206,8 @@ export function HomeView() {
         {/* Phones / iPad portrait: heading above a card. iPad landscape: heading inside the card, beside "today". */}
         <section
           aria-labelledby="notif-title"
-          className="lg:overflow-hidden lg:rounded-[24px] lg:bg-surface lg:shadow-card"
+          className="animate-rise lg:overflow-hidden lg:rounded-[24px] lg:bg-surface lg:shadow-card"
+          style={{ animationDelay: "160ms" }}
         >
           <h2
             id="notif-title"
@@ -213,8 +216,8 @@ export function HomeView() {
             {t("การแจ้งเตือน")}
           </h2>
           <ul className="mt-3 divide-y divide-divider overflow-hidden rounded-[22px] bg-surface shadow-card md:rounded-[24px] lg:mt-2 lg:rounded-none lg:shadow-none">
-            {notifications.map((n) => (
-              <li key={n.id}>
+            {notifications.map((n, i) => (
+              <li key={n.id} className="animate-rise" style={{ animationDelay: `${220 + Math.min(i, 5) * 60}ms` }}>
                 <NotificationRow n={n} />
               </li>
             ))}
@@ -236,6 +239,8 @@ const READING_STYLE: Record<
 
 function SlotTile({ meal, state }: { meal: Meal; state: SlotState }) {
   const label = MEAL_LABEL[meal];
+  // Lights up once right after this value was saved.
+  const justSaved = useJustSaved(state.kind === "reading" ? state.reading.id : undefined);
   const base =
     "flex h-[88px] flex-col items-center justify-center gap-0.5 rounded-2xl transition hover:brightness-[0.98] md:h-[116px] md:gap-1 md:rounded-[20px]";
 
@@ -243,7 +248,7 @@ function SlotTile({ meal, state }: { meal: Meal; state: SlotState }) {
     const s = READING_STYLE[state.status];
     return (
       <div
-        className={cx(base, s.box)}
+        className={cx(base, s.box, justSaved && "animate-glow")}
         aria-label={`${label} ${state.reading.value} ${s.text}`}
       >
         <span className="text-[14px] md:text-[16px]">{label}</span>

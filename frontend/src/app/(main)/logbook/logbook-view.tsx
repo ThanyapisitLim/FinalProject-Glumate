@@ -21,6 +21,7 @@ import {
   type TestType,
   type Threshold,
 } from "@/lib/glucose";
+import { useJustSaved } from "@/lib/flash";
 import { useLogbook } from "@/lib/logbook";
 import { planStart, slotState, type SlotState } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
@@ -310,6 +311,8 @@ function Cell({
   href: string;
   label: string;
 }) {
+  // Lights up once right after this value was saved.
+  const justSaved = useJustSaved(state.kind === "reading" ? state.reading.id : undefined);
   // Not part of that day's plan: left blank, like the paper.
   if (state.kind === "none")
     return <span className="sr-only">{label} {t("ไม่ต้องตรวจ")}</span>;
@@ -323,7 +326,7 @@ function Cell({
       <Link
         href={href}
         aria-label={`${label} ${state.reading.value} ${s.text}`}
-        className={cx(base, s.box)}
+        className={cx(base, s.box, justSaved && "relative z-[1] animate-glow")}
       >
         <span className="text-[17px] font-bold md:text-[18px]">
           {state.reading.value}

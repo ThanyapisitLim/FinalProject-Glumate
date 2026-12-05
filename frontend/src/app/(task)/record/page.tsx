@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "บันทึกค่าน้ำ
 
 export default function RecordPage() {
   return (
-    <main className="flex flex-1 flex-col">
+    <main className="flex flex-1 flex-col animate-page-in">
       <Suspense fallback={null}>
         <RecordForm />
       </Suspense>

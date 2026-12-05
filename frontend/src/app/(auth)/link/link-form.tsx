@@ -15,7 +15,7 @@ import { LineMark } from "@/components/line-mark";
 import { OTP_LENGTH, OtpInput } from "@/components/otp-input";
 import { FormError, Label, TextInput, primaryButtonClass } from "@/components/ui";
 import { ApiError, errorMessage, getLinkStatus, requestLink, verifyLink } from "@/lib/api";
-import { formatPhone, onlyDigits } from "@/lib/format";
+import { cx, formatPhone, onlyDigits } from "@/lib/format";
 import { clearPendingLink, getPendingLink } from "@/lib/storage";
 import { t } from "@/lib/i18n";
 
@@ -43,6 +43,8 @@ export function LinkForm() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(() => t(ERRORS[params.get("error") ?? ""] ?? ""));
+  // The code boxes shake once on a wrong code.
+  const [shaking, setShaking] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -95,6 +97,7 @@ export function LinkForm() {
       window.location.replace(me.registeredAt ? "/home" : "/register");
     } catch (err) {
       handleError(err);
+      setShaking(true);
       setCode("");
       setBusy(false);
     }
@@ -218,7 +221,7 @@ export function LinkForm() {
         {t("รหัสขึ้นที่หน้าจอของคุณหมอ ให้คุณหมอดูว่าชื่อ LINE ตรงกับคุณ แล้วบอกรหัส")}
       </p>
       {lineChip}
-      <div className="mt-8">
+      <div className={cx("mt-8", shaking && "animate-shake")} onAnimationEnd={() => setShaking(false)}>
         <OtpInput value={code} onChange={setCode} />
       </div>
       <p className="mt-3 text-[14px] text-muted">Ref: {step.ref}</p>

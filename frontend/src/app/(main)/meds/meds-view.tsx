@@ -43,7 +43,7 @@ export function MedsView() {
 
       <ul className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 md:mt-6 md:gap-5 lg:grid-cols-2 lg:items-start">
         {prescriptions.map((rx, n) => (
-          <li key={rx.id}>
+          <li key={rx.id} className="animate-rise" style={{ animationDelay: `${Math.min(n, 5) * 70}ms` }}>
             <Link
               href={`/meds/${rx.id}`}
               className="block rounded-[22px] bg-surface p-4 shadow-card transition hover:shadow-[0_6px_22px_rgba(120,40,80,0.10)] focus-visible:ring-[3px] focus-visible:ring-accent/30 focus-visible:outline-none md:rounded-[24px] md:p-5"

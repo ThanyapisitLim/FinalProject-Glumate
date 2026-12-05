@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "ยาจากคุณหมอ" }
 
 export default function MedsPage() {
   return (
-    <main className="flex flex-1 flex-col">
+    <main className="flex flex-1 flex-col animate-page-in">
       <Suspense fallback={null}>
         <MedsView />
       </Suspense>

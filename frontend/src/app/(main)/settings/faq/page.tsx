@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "คำถามที่พบบ่
 
 export default function Page() {
   return (
-    <main className="flex flex-1 flex-col">
+    <main className="flex flex-1 flex-col animate-page-in">
       <Suspense fallback={null}>
         <FaqView />
       </Suspense>

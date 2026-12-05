@@ -12,6 +12,7 @@ import {
   inputClass,
   primaryButtonClass,
 } from "@/components/ui";
+import { flash } from "@/lib/flash";
 import { errorMessage } from "@/lib/api";
 import {
   cx,
@@ -187,6 +188,7 @@ function RecordFormBody() {
       );
       // This screen stays mounted: keep the stored photo, so saving again doesn't upload it twice.
       set("photo", saved.photo);
+      flash("saved", saved.id);
       close();
     } catch (err) {
       setError(err instanceof PhotoError ? err.message : errorMessage(err));
@@ -204,6 +206,7 @@ function RecordFormBody() {
       await removeReading(existing.id);
       // This screen stays mounted: show an empty slot next time.
       setFields(fieldsFor({ ...book, readings: [] }, date, meal, testType, isToday));
+      flash("deleted");
       close();
     } catch (err) {
       setError(errorMessage(err));

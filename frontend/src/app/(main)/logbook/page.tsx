@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "บันทึกระดับน
 
 export default function LogbookPage() {
   return (
-    <main className="flex flex-1 flex-col">
+    <main className="flex flex-1 flex-col animate-page-in">
       <Suspense fallback={null}>
         <LogbookView />
       </Suspense>
