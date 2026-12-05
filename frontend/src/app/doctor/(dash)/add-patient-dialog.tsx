@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 import { CloseIcon, PlusIcon } from "@/components/icons";
 import { dashInput, primaryBtn, secondaryBtn } from "@/components/doctor/ui";
-import { AddPatientError, addPatient } from "@/lib/doctor/data";
+import { errorMessage } from "@/lib/api";
+import { addPatient } from "@/lib/doctor/data";
 import { cx, formatPhone, onlyDigits } from "@/lib/format";
 
 /** "+ เพิ่มผู้ป่วย" button and its pop-up: the clinic adds a patient by HN + mobile number. */
@@ -12,6 +13,7 @@ export function AddPatientButton({ onAdded }: { onAdded: (hn: string) => void })
   const [hn, setHn] = useState("");
   const [phone, setPhone] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const phoneDigits = onlyDigits(phone);
   const valid = hn.trim().length > 0 && /^0\d{9}$/.test(phoneDigits);
@@ -24,16 +26,21 @@ export function AddPatientButton({ onAdded }: { onAdded: (hn: string) => void })
   };
   const close = () => dialog.current?.close();
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     const h = hn.trim();
     if (!h) return setError("กรอก HN");
     if (!/^0\d{9}$/.test(phoneDigits)) return setError("เบอร์มือถือต้องเป็น 10 หลัก ขึ้นต้นด้วย 0");
+    setSaving(true);
     try {
-      addPatient(h, phoneDigits);
+      await addPatient(h, phoneDigits);
     } catch (err) {
-      if (err instanceof AddPatientError) return setError(err.message);
-      throw err;
+      // e.g. "HN … มีอยู่ในระบบแล้ว" from the backend
+      setError(errorMessage(err));
+      return;
+    } finally {
+      setSaving(false);
     }
     close();
     onAdded(h);
@@ -119,8 +126,8 @@ export function AddPatientButton({ onAdded }: { onAdded: (hn: string) => void })
             <button type="button" onClick={close} className={secondaryBtn}>
               ยกเลิก
             </button>
-            <button type="submit" disabled={!valid} className={primaryBtn}>
-              เพิ่มผู้ป่วย
+            <button type="submit" disabled={!valid || saving} className={primaryBtn}>
+              {saving ? "กำลังเพิ่ม…" : "เพิ่มผู้ป่วย"}
             </button>
           </div>
         </form>

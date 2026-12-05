@@ -6,8 +6,10 @@ import { useState } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
 import { PatientNotFound, usePatientParam } from "@/components/doctor/patient-sidebar";
 import { Card, PageTitle, dashInput, primaryBtn, secondaryBtn } from "@/components/doctor/ui";
-import { addPrescription, useDoctorData, type DoctorPatient, type RxItem } from "@/lib/doctor/data";
-import { INJECT_SITES, INJECT_TIMES, INSULINS } from "@/lib/doctor/mock";
+import { errorMessage } from "@/lib/api";
+import { addPrescription, type DoctorPatient, type RxItem } from "@/lib/doctor/data";
+import { INJECT_SITES, INJECT_TIMES, INSULINS } from "@/lib/doctor/insulin";
+import { useSignedInDoctor } from "@/lib/doctor/session";
 import { addDays, cx, formatDateYear, fromIsoDate, toIsoDate } from "@/lib/format";
 
 type Row = {
@@ -29,7 +31,7 @@ export function NewRxForm({ params }: { params: Promise<{ id: string }> }) {
 }
 
 function Form({ patient: p }: { patient: DoctorPatient }) {
-  const { doctor } = useDoctorData();
+  const doctorName = useSignedInDoctor()?.name ?? "";
   const router = useRouter();
   const back = `/doctor/patients/${p.id}/meds`;
   const [rows, setRows] = useState<Row[]>(() =>
@@ -48,6 +50,7 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
   const [effectiveFrom, setEffectiveFrom] = useState(() => toIsoDate(addDays(new Date(), 1)));
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const patch = (key: string, change: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...change } : r)));
@@ -63,8 +66,13 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
   const changed =
     rows.some((r) => r.stopped || r.oldDose === null || Number(r.dose) !== r.oldDose) || note.trim() !== "";
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    if (!active.length) {
+      setError("คำสั่งยาต้องมีอินซูลินอย่างน้อย 1 รายการ ถ้าหยุดยาทั้งหมด ให้แจ้งผู้ป่วยทางแชท");
+      return;
+    }
     if (active.some((r) => !(Number(r.dose) > 0) || Number(r.dose) > 200)) {
       setError("กรอกขนาดยาเป็นตัวเลข 1–200 ยูนิต");
       return;
@@ -73,7 +81,15 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
       setError("ยังไม่ได้ปรับอะไรจากคำสั่งยาเดิม");
       return;
     }
-    addPrescription(p.id, { effectiveFrom, items, note: note.trim() });
+    setSaving(true);
+    setError("");
+    try {
+      await addPrescription(p.id, { effectiveFrom, items, note: note.trim() });
+    } catch (err) {
+      setError(errorMessage(err));
+      setSaving(false);
+      return;
+    }
     router.push(back);
   };
 
@@ -93,7 +109,7 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-[22px] font-bold text-ink">คำสั่งยาครั้งใหม่</h2>
               <p className="text-[15px] text-muted">
-                บันทึกโดย {doctor.name} (บัญชี Google)
+                บันทึกโดย {doctorName} (บัญชี Google)
               </p>
             </div>
             <p className="mt-3 text-[16px] text-muted">
@@ -189,8 +205,8 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
               <Link href={back} className={secondaryBtn}>
                 ยกเลิก
               </Link>
-              <button type="submit" className={cx(primaryBtn, "h-14 px-8 text-[17px]")}>
-                ส่งคำสั่งยาให้ผู้ป่วย
+              <button type="submit" disabled={saving} className={cx(primaryBtn, "h-14 px-8 text-[17px]")}>
+                {saving ? "กำลังส่ง…" : "ส่งคำสั่งยาให้ผู้ป่วย"}
               </button>
             </div>
           </form>
@@ -203,7 +219,7 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
               <p className="text-[20px] font-bold text-ink">
                 {effectiveFrom ? formatDateYear(fromIsoDate(effectiveFrom)) : "–"}
               </p>
-              <p className="text-[15px] text-muted">{doctor.name}</p>
+              <p className="text-[15px] text-muted">{doctorName}</p>
               <div className="mt-4 space-y-3">
                 {items.length ? (
                   items.map((i) => (

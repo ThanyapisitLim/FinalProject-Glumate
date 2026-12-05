@@ -4,17 +4,16 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRightIcon, CloseIcon, ImageIcon, SendIcon, SyringeIcon } from "@/components/icons";
 import { PatientNotFound, usePatientParam } from "@/components/doctor/patient-sidebar";
+import { RxChangeList } from "@/components/doctor/rx-changes";
 import { Avatar, Card, PageTitle, dashInput, primaryBtn } from "@/components/doctor/ui";
-import {
-  markPatientMessagesRead,
-  sendDoctorMessage,
-  useDoctorData,
-  type DoctorMessage,
-  type DoctorPatient,
-} from "@/lib/doctor/data";
+import { errorMessage } from "@/lib/api";
+import { markPatientMessagesRead, sendDoctorMessage, type DoctorMessage, type DoctorPatient } from "@/lib/doctor/data";
 import {
   TYPE_LABEL,
+  fullName,
   initialOf,
+  previousOf,
+  rxChanges,
   readingStatus,
   regimenShort,
   slotText,
@@ -39,7 +38,6 @@ export function ChatView({ params }: { params: Promise<{ id: string }> }) {
 }
 
 function Chat({ patient: p }: { patient: DoctorPatient }) {
-  const { doctor } = useDoctorData();
   const now = new Date(useNow(60_000));
   // Keep the "ใหม่" marks for this visit, then mark them read.
   const [fresh] = useState(() => new Set(p.messages.filter((m) => m.sender === "patient" && !m.readAt).map((m) => m.id)));
@@ -56,24 +54,35 @@ function Chat({ patient: p }: { patient: DoctorPatient }) {
 
   return (
     <>
-      <PageTitle title="สนทนา" subtitle="ข้อความจากแอป Glumate ของผู้ป่วย · ผู้ป่วยเห็นคำตอบในหน้าแชทของแอป" />
+      <PageTitle title="สนทนา" />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <Card className="flex flex-col overflow-hidden lg:h-[calc(100dvh-210px)] lg:min-h-[640px]">
-          <div ref={scroller} className="max-h-[60vh] min-h-[240px] flex-1 space-y-4 overflow-y-auto p-5 md:p-7 lg:max-h-none">
-            {p.messages.length === 0 ? (
-              <p className="py-20 text-center text-[16px] text-muted">ยังไม่มีข้อความ</p>
-            ) : null}
-            {p.messages.map((m, i) => {
-              const day = new Date(m.at);
-              const prev = p.messages[i - 1];
-              const newDay = !prev || daysBetween(new Date(prev.at), day) !== 0;
-              return (
-                <div key={m.id}>
-                  {newDay ? <DayDivider date={day} now={now} /> : null}
-                  <Message message={m} patient={p} doctorName={doctor.name} fresh={fresh.has(m.id)} />
-                </div>
-              );
-            })}
+        <Card className="flex flex-col overflow-hidden lg:h-[calc(100dvh-190px)] lg:min-h-[640px]">
+          <header className="flex items-center gap-3 border-b border-divider px-5 py-4 md:px-7">
+            <Avatar text={initialOf(p)} className="size-11 text-[17px]" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[17px] font-bold text-ink">{fullName(p)}</p>
+              <p className="text-[14px] text-muted">HN {p.hn} · แชทจากแอป Glumate</p>
+            </div>
+            <p className="hidden text-[13px] text-muted md:block">ผู้ป่วยเห็นคำตอบในหน้าแชทของแอป</p>
+          </header>
+          <div ref={scroller} className="flex max-h-[60vh] min-h-[240px] flex-1 flex-col overflow-y-auto px-5 py-6 md:px-7 lg:max-h-none">
+            {/* mt-auto keeps the conversation at the bottom, next to the reply form, like other chat apps */}
+            <div className="mt-auto space-y-5">
+              {p.messages.length === 0 ? (
+                <p className="py-16 text-center text-[16px] text-muted">ยังไม่มีข้อความ ผู้ป่วยส่งข้อความหาคุณได้จากแอป</p>
+              ) : null}
+              {p.messages.map((m, i) => {
+                const day = new Date(m.at);
+                const prev = p.messages[i - 1];
+                const newDay = !prev || daysBetween(new Date(prev.at), day) !== 0;
+                return (
+                  <div key={m.id}>
+                    {newDay ? <DayDivider date={day} now={now} /> : null}
+                    <Message message={m} patient={p} fresh={fresh.has(m.id)} />
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <ReplyForm patientId={p.id} />
@@ -90,7 +99,7 @@ function Chat({ patient: p }: { patient: DoctorPatient }) {
 function DayDivider({ date, now }: { date: Date; now: Date }) {
   const diff = daysBetween(date, now);
   return (
-    <p className="my-2 text-center">
+    <p className="mb-4 text-center">
       <span className="inline-block rounded-full bg-tint-2 px-4 py-1 text-[14px] text-body">
         {diff === 0 ? `วันนี้ · ${formatDateYear(date)}` : formatDateYear(date)}
       </span>
@@ -98,60 +107,91 @@ function DayDivider({ date, now }: { date: Date; now: Date }) {
   );
 }
 
-function Message({
-  message: m,
-  patient,
-  doctorName,
-  fresh,
-}: {
-  message: DoctorMessage;
-  patient: DoctorPatient;
-  doctorName: string;
-  fresh: boolean;
-}) {
+/** Who sent it, above the bubble: the patient's name on the left, "คุณ" on the right. */
+function Sender({ name, time, right }: { name: string; time: string; right?: boolean }) {
+  return (
+    <p className={cx("mb-1 text-[13px] text-muted", right && "text-right")}>
+      <span className="font-bold text-body">{name}</span> · {time}
+    </p>
+  );
+}
+
+function Message({ message: m, patient, fresh }: { message: DoctorMessage; patient: DoctorPatient; fresh: boolean }) {
   const time = formatTime(new Date(m.at));
+
+  // A prescription the doctor sent: the patient sees it as a card in the app's chat.
   if (m.sender === "system") {
-    return (
-      <p className="text-center">
-        <span className="inline-flex items-center gap-2 rounded-[14px] border-[1.5px] border-[#F7C948] bg-notice-bg px-4 py-2 text-[15px] text-notice">
-          <SyringeIcon size={18} />
-          {m.body} · {time}
-        </span>
-      </p>
-    );
-  }
-  if (m.sender === "doctor") {
+    const rx = patient.prescriptions.find((x) => x.id === m.prescriptionId);
     return (
       <div className="flex justify-end">
-        <div className="max-w-[78%] rounded-[20px] rounded-br-[8px] bg-primary-surface px-5 py-4">
-          {m.subject ? <p className="text-[16px] font-bold text-on-primary">{m.subject}</p> : null}
-          {m.body ? <p className="mt-1 text-[16px] whitespace-pre-wrap text-on-primary">{m.body}</p> : null}
-          <Photos photos={m.photos} />
-          <p className="mt-2 text-right text-[13px] text-on-primary/70">
-            {doctorName} · {time}
-          </p>
+        <div className="w-full max-w-[520px]">
+          <Sender name="คุณ" time={time} right />
+          <div className="rounded-[20px] rounded-br-[8px] border-[1.5px] border-[#F7C948] bg-notice-bg px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-white/70 text-notice">
+                <SyringeIcon size={20} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[16px] font-bold text-ink">คำสั่งยาใหม่</p>
+                {rx ? (
+                  <p className="text-[13px] text-notice">เริ่มใช้ {formatDateYear(fromIsoDate(rx.effectiveFrom))}</p>
+                ) : null}
+              </div>
+              <Link
+                href={`/doctor/patients/${patient.id}/meds`}
+                className="shrink-0 text-[14px] font-bold text-accent hover:text-accent-hover"
+              >
+                ดูประวัติยา
+              </Link>
+            </div>
+            {rx ? (
+              <div className="mt-3 rounded-[14px] bg-white/80 px-4 py-1">
+                <RxChangeList changes={rxChanges(rx, previousOf(patient.prescriptions, rx))} small />
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
     );
   }
+
+  if (m.sender === "doctor") {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[78%]">
+          <Sender name="คุณ" time={time} right />
+          <div className="rounded-[20px] rounded-br-[8px] bg-primary-surface px-5 py-4">
+            {m.subject ? <p className="text-[16px] font-bold text-on-primary">{m.subject}</p> : null}
+            {m.subject && m.body ? <hr className="my-2 border-on-primary/15" /> : null}
+            {m.body ? <p className="text-[16px] whitespace-pre-wrap text-on-primary">{m.body}</p> : null}
+            <Photos photos={m.photos} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex items-start gap-3">
-      <Avatar text={initialOf(patient)} className="size-11 text-[16px]" />
-      <div
-        className={cx(
-          "max-w-[78%] rounded-[20px] rounded-tl-[8px] bg-surface px-5 py-4",
-          fresh ? "border-2 border-primary" : "border-[1.5px] border-divider",
-        )}
-      >
-        {m.subject ? (
-          <p className="flex flex-wrap items-center gap-2 text-[16px] font-bold text-ink">
-            {m.subject}
-            {fresh ? <span className="rounded-full bg-missed px-2.5 py-0.5 text-[12px] text-white">ใหม่</span> : null}
-          </p>
-        ) : null}
-        {m.body ? <p className="mt-1 text-[16px] whitespace-pre-wrap text-body">{m.body}</p> : null}
-        <Photos photos={m.photos} />
-        <p className="mt-2 text-[13px] text-muted">{time}</p>
+    <div className="flex items-end gap-3">
+      <Avatar text={initialOf(patient)} className="mb-1 size-10 text-[15px]" />
+      <div className="max-w-[78%]">
+        <Sender name={patient.firstName ?? fullName(patient)} time={time} />
+        <div
+          className={cx(
+            "rounded-[20px] rounded-bl-[8px] bg-surface px-5 py-4",
+            fresh ? "border-2 border-primary" : "border-[1.5px] border-divider",
+          )}
+        >
+          {m.subject ? (
+            <p className="flex flex-wrap items-center gap-2 text-[16px] font-bold text-ink">
+              {m.subject}
+              {fresh ? <span className="rounded-full bg-missed px-2.5 py-0.5 text-[12px] text-white">ใหม่</span> : null}
+            </p>
+          ) : null}
+          {m.subject && m.body ? <hr className="my-2 border-ink/10" /> : null}
+          {m.body ? <p className="text-[16px] whitespace-pre-wrap text-body">{m.body}</p> : null}
+          <Photos photos={m.photos} />
+        </div>
       </div>
     </div>
   );
@@ -188,7 +228,9 @@ function ReplyForm({ patientId }: { patientId: string }) {
   const [body, setBody] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const canSend = (subject.trim() !== "" || body.trim() !== "") && !busy;
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const canSend = (subject.trim() !== "" || body.trim() !== "") && !busy && !sending;
 
   async function addPhotos(files: FileList | null) {
     if (!files?.length) return;
@@ -203,10 +245,20 @@ function ReplyForm({ patientId }: { patientId: string }) {
     }
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!canSend) return;
-    sendDoctorMessage(patientId, { subject: subject.trim(), body: body.trim(), photos });
+    setSending(true);
+    setError("");
+    try {
+      await sendDoctorMessage(patientId, { subject: subject.trim(), body: body.trim(), photos });
+    } catch (err) {
+      // The draft stays so the doctor can try again.
+      setError(errorMessage(err));
+      return;
+    } finally {
+      setSending(false);
+    }
     setSubject("");
     setBody("");
     setPhotos([]);
@@ -281,9 +333,12 @@ function ReplyForm({ patientId }: { patientId: string }) {
         </label>
         <button type="submit" disabled={!canSend} className={cx(primaryBtn, "ml-auto")}>
           <SendIcon size={20} />
-          ส่งข้อความ
+          {sending ? "กำลังส่ง…" : "ส่งข้อความ"}
         </button>
       </div>
+      <p role="alert" className={error ? "text-[14px] font-bold text-missed" : "sr-only"}>
+        {error}
+      </p>
       <p className="text-[13px] text-muted">ผู้ป่วยจะได้รับแจ้งเตือน &quot;คุณหมอตอบกลับแล้ว&quot; · กด ⌘/Ctrl + Enter เพื่อส่ง</p>
     </form>
   );

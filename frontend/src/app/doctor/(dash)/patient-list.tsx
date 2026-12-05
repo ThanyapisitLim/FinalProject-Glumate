@@ -2,18 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { use, useState } from "react";
+import { browser } from "react-dom";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, SearchIcon } from "@/components/icons";
 import { DASH_WIDTH, DiabetesChip, Pill, dashInput } from "@/components/doctor/ui";
-import { useDoctorData, type DoctorPatient, type InvitedPatient } from "@/lib/doctor/data";
-import {
-  DIABETES_CHIP,
-  fullName,
-  gaText,
-  gestationalAge,
-  lastReadingDate,
-  unreadCount,
-} from "@/lib/doctor/derive";
+import { usePatients, type PatientRow } from "@/lib/doctor/data";
+import { DIABETES_CHIP, fullName, gaText, gestationalAge } from "@/lib/doctor/derive";
 import { cx, formatDateYear, formatPhone, fromIsoDate } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { AddPatientButton } from "./add-patient-dialog";
@@ -23,7 +17,7 @@ type SortValue = string | number | null;
 type Column = {
   key: string;
   label: string;
-  value: (p: DoctorPatient, now: Date) => SortValue;
+  value: (p: PatientRow, now: Date) => SortValue;
   /** direction of the first click: most messages first */
   firstDir?: -1;
 };
@@ -36,14 +30,14 @@ const COLUMNS: Column[] = [
     key: "ga",
     label: "อายุครรภ์",
     value: (p, now) => {
-      const ga = gestationalAge(p, now);
-      return ga.weeks * 7 + ga.days;
+      const ga = gestationalAge(p.edd, now);
+      return ga ? ga.weeks * 7 + ga.days : null;
     },
   },
-  { key: "type", label: "ประเภทเบาหวาน", value: (p) => DIABETES_CHIP[p.diabetesType].label },
+  { key: "type", label: "ประเภทเบาหวาน", value: (p) => (p.diabetesType ? DIABETES_CHIP[p.diabetesType].label : null) },
   { key: "followUp", label: "ติดตามล่าสุด", value: (p) => p.lastFollowUp },
-  { key: "lastReading", label: "ส่ง glucose ล่าสุด", value: (p) => lastReadingDate(p) },
-  { key: "unread", label: "ข้อความที่ค้าง", value: (p) => unreadCount(p), firstDir: -1 },
+  { key: "lastReading", label: "ส่ง glucose ล่าสุด", value: (p) => p.lastReadingDate },
+  { key: "unread", label: "ข้อความที่ค้าง", value: (p) => p.unread, firstDir: -1 },
 ];
 
 /** null = not sorted: the list keeps its normal order */
@@ -56,7 +50,8 @@ function compare(a: SortValue, b: SortValue, dir: 1 | -1) {
 }
 
 export function PatientList() {
-  const { patients, invited } = useDoctorData();
+  use(browser("The doctor's patients are loaded in the browser with the session cookie."));
+  const all = usePatients();
   const now = new Date(useNow(60_000));
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -66,11 +61,15 @@ export function PatientList() {
   const q = query.trim().toLowerCase();
   const column = sort && COLUMNS.find((c) => c.key === sort.key);
   const qDigits = q.replace(/\D/g, "");
-  const waiting = invited.filter(
-    (p) => !q || p.hn.toLowerCase().includes(q) || (qDigits !== "" && p.phone.includes(qDigits)),
-  );
-  const shown = patients
-    .filter((p) => !q || p.hn.includes(q) || fullName(p).toLowerCase().includes(q))
+  const matches = (p: PatientRow) =>
+    !q ||
+    p.hn.toLowerCase().includes(q) ||
+    fullName(p).toLowerCase().includes(q) ||
+    (qDigits !== "" && p.phone.includes(qDigits));
+  // Added by the clinic but not registered yet: on top, newest first (the order the API gives).
+  const waiting = all.filter((p) => !p.registered && matches(p));
+  const shown = all
+    .filter((p) => p.registered && matches(p))
     .toSorted((a, b) =>
       sort && column
         ? compare(column.value(a, now), column.value(b, now), sort.dir) || compare(fullName(a), fullName(b), 1)
@@ -82,7 +81,7 @@ export function PatientList() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="flex items-baseline gap-3 text-[28px] leading-tight font-bold text-ink md:text-[32px]">
           ผู้ป่วยของฉัน
-          <span className="text-[18px] font-normal text-muted">{patients.length + invited.length} คน</span>
+          <span className="text-[18px] font-normal text-muted">{all.length} คน</span>
         </h1>
         <AddPatientButton
           onAdded={(hn) => {
@@ -146,7 +145,7 @@ export function PatientList() {
           </thead>
           <tbody>
             {waiting.map((p) => (
-              <InvitedRow key={p.hn} patient={p} highlight={p.hn === justAdded} />
+              <InvitedRow key={p.id} patient={p} highlight={p.hn === justAdded} />
             ))}
             {shown.map((p) => (
               <Row key={p.id} patient={p} now={now} onOpen={() => router.push(`/doctor/patients/${p.id}`)} />
@@ -160,7 +159,7 @@ export function PatientList() {
 }
 
 /** Added by the clinic; nothing to show until the patient signs in and registers. */
-function InvitedRow({ patient: p, highlight }: { patient: InvitedPatient; highlight: boolean }) {
+function InvitedRow({ patient: p, highlight }: { patient: PatientRow; highlight: boolean }) {
   const dash = <span className="text-muted">–</span>;
   return (
     <tr className={cx("border-b border-divider text-[16px] last:border-0", highlight && "bg-ok-bg/50")}>
@@ -179,10 +178,12 @@ function InvitedRow({ patient: p, highlight }: { patient: InvitedPatient; highli
   );
 }
 
-function Row({ patient: p, now, onOpen }: { patient: DoctorPatient; now: Date; onOpen: () => void }) {
-  const last = lastReadingDate(p);
-  const unread = unreadCount(p);
+function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOpen: () => void }) {
+  const last = p.lastReadingDate;
+  const unread = p.unread;
+  const ga = gaText(p.edd, now);
   const href = `/doctor/patients/${p.id}`;
+  const dash = <span className="text-muted">–</span>;
   return (
     <tr
       onClick={onOpen}
@@ -194,11 +195,11 @@ function Row({ patient: p, now, onOpen }: { patient: DoctorPatient; now: Date; o
           {fullName(p)}
         </Link>
       </td>
-      <td className="px-4 py-5 whitespace-nowrap">{gaText(p, now)} สัปดาห์</td>
-      <td className="px-4 py-5">
-        <DiabetesChip type={p.diabetesType} />
+      <td className="px-4 py-5 whitespace-nowrap">{ga ? `${ga} สัปดาห์` : dash}</td>
+      <td className="px-4 py-5">{p.diabetesType ? <DiabetesChip type={p.diabetesType} /> : dash}</td>
+      <td className="px-4 py-5 whitespace-nowrap">
+        {p.lastFollowUp ? formatDateYear(new Date(p.lastFollowUp)) : dash}
       </td>
-      <td className="px-4 py-5 whitespace-nowrap">{formatDateYear(fromIsoDate(p.lastFollowUp))}</td>
       <td className="px-4 py-5 whitespace-nowrap">
         {last ? formatDateYear(fromIsoDate(last)) : <span className="text-muted">ยังไม่เคยส่ง</span>}
       </td>

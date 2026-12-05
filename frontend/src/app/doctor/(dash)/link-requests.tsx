@@ -1,7 +1,7 @@
 "use client";
 
 import { LineMark } from "@/components/line-mark";
-import { useDoctorData, type LinkRequest } from "@/lib/doctor/data";
+import { useLinkRequests, type LinkRequest } from "@/lib/doctor/data";
 import { cx } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 
@@ -9,10 +9,10 @@ import { useNow } from "@/lib/use-now";
  * First-time sign-in codes. A patient at the clinic signs in with LINE, enters HN + phone and taps
  * "ขอรหัสจากคุณหมอ"; the code shows only here, and the doctor reads it out after checking the LINE
  * name and picture against the person in the room. Hidden when nobody is waiting.
- * TODO: poll GET /api/doctor/link-requests every few seconds once the dashboard uses the API.
+ * Checked every 3 seconds (useLinkRequests), since the patient is waiting in the room.
  */
 export function LinkRequests() {
-  const { linkRequests } = useDoctorData();
+  const linkRequests = useLinkRequests();
   const now = useNow(1000);
   const live = linkRequests.filter((r) => new Date(r.expiresAt).getTime() > now);
   if (!live.length) return null;

@@ -1,40 +1,46 @@
 "use client";
 
 /**
- * Doctor dashboard data. PREVIEW: everything comes from mock.ts and lives in memory, so the screens can be
- * tried before the doctor API exists. Swap `seed()` for API calls when the backend is ready; the screens only
- * use the types, hooks and actions below.
+ * Doctor dashboard data, from the backend (lib/doctor/api.ts). Kept in memory and refreshed when the window
+ * comes back into view and every few seconds while a screen is open, like the patient app's stores.
  */
-import { use, useSyncExternalStore } from "react";
-import { browser } from "react-dom";
+import { use, useEffect, useState, useSyncExternalStore } from "react";
+import { ApiError, type ApiMessage } from "../api";
+import type { TestType, Threshold } from "../glucose";
+import type { Logbook, Reading } from "../logbook";
 import type { DiabetesType } from "../patient";
-import type { Meal, TestType, Threshold } from "../glucose";
-import { seed } from "./mock";
+import {
+  attachmentUrl,
+  getLinkRequests,
+  getPatient,
+  getPatients,
+  postPatient,
+  postPrescription,
+  postReply,
+  putMessagesRead,
+  type ApiPatientDetail,
+  type ApiPatientSummary,
+  type LinkRequest,
+} from "./api";
 
-export type Doctor = { name: string; email: string };
+export type { LinkRequest };
 
-export type DoctorReading = {
+// ---------- Types the screens use ----------
+
+/** A row of the patient list. Not registered yet = only HN and phone. */
+export type PatientRow = {
   id: string;
-  /** "YYYY-MM-DD" */
-  date: string;
-  meal: Meal;
-  testType: TestType;
-  /** "HH:mm" */
-  time: string;
-  value: number;
-};
-
-export type CheckMode = "rotate" | "all";
-
-/** A test plan applies from `effectiveFrom` until the next one starts. */
-export type DoctorPlan = {
-  effectiveFrom: string;
-  mode: CheckMode;
-  /** rotate mode: one type per day, in this order, starting on `effectiveFrom` */
-  rotation: TestType[];
-  /** "HH:mm" */
-  mealTimes: Record<Meal, string>;
-  thresholds: Record<TestType, Threshold>;
+  hn: string;
+  phone: string;
+  firstName: string | null;
+  lastName: string | null;
+  edd: string | null;
+  diabetesType: DiabetesType | null;
+  registered: boolean;
+  lastReadingDate: string | null;
+  unread: number;
+  /** ISO timestamp: the doctor's last reply or prescription */
+  lastFollowUp: string | null;
 };
 
 export type RxItem = {
@@ -50,10 +56,11 @@ export type RxItem = {
 export type DoctorPrescription = {
   id: string;
   doctor: string;
-  /** ISO timestamp of when it was written */
-  prescribedAt: string;
   /** "YYYY-MM-DD" */
+  prescribedAt: string;
   effectiveFrom: string;
+  /** ISO timestamp of when it was sent */
+  createdAt: string;
   items: RxItem[];
   note: string;
 };
@@ -65,164 +72,262 @@ export type DoctorMessage = {
   at: string;
   subject: string;
   body: string;
-  /** image src (data URL); "" = a placeholder tile in the preview's sample messages */
+  /** image URLs */
   photos: string[];
-  /** patient messages: when the doctor opened the chat */
+  /** patient messages: when the doctor read it */
   readAt: string | null;
+  /** system "ปรับยา" card: the prescription it announces */
+  prescriptionId: string | null;
+  /** system "ปรับยา" card: the first insulin of that prescription, and how many others it has */
+  medication: { insulin: string; doseUnits: number; injectTime: string; more: number } | null;
 };
 
 export type DoctorPatient = {
   id: string;
   hn: string;
-  firstName: string;
-  lastName: string;
-  age: number;
-  diabetesType: DiabetesType;
+  phone: string;
+  firstName: string | null;
+  lastName: string | null;
   /** "YYYY-MM-DD" */
-  edd: string;
-  diagnosedAt: string;
-  prepregWeightKg: number;
-  weightKg: number;
-  /** last time the doctor saw the patient's data */
-  lastFollowUp: string;
-  /** oldest first */
-  plans: DoctorPlan[];
-  readings: DoctorReading[];
+  birthDate: string | null;
+  edd: string | null;
+  diagnosedAt: string | null;
+  diabetesType: DiabetesType | null;
+  prepregWeightKg: number | null;
+  heightCm: number | null;
+  /** ISO timestamp; null = hasn't registered in the app yet */
+  registeredAt: string | null;
+  /** Same shape as the patient app's logbook, so the table follows the same rules (lib/schedule.ts). */
+  book: Logbook;
+  thresholds: Record<TestType, Threshold>;
+  readings: Reading[];
   /** newest first */
   prescriptions: DoctorPrescription[];
   /** oldest first */
   messages: DoctorMessage[];
 };
 
-/** Added by the clinic (HN + mobile) but hasn't signed in and registered yet. */
-export type InvitedPatient = { hn: string; phone: string; addedAt: string };
+// ---------- Mapping ----------
 
-/**
- * A patient at the clinic asked for their first-time code (they signed in with LINE and entered HN + phone).
- * The code shows only on their doctor's dashboard; the doctor checks the LINE name and picture against
- * the person in the room, then reads the code out. Same shape as GET /api/doctor/link-requests.
- */
-export type LinkRequest = {
-  patientId: string;
-  hn: string;
-  patientName: string | null;
-  lineName: string;
-  linePicture: string | null;
-  code: string;
-  ref: string;
-  /** ISO timestamp; codes last 10 minutes (backend LINK_TTL_MS) */
-  expiresAt: string;
-};
+const toRow = (p: ApiPatientSummary): PatientRow => ({
+  id: p.id,
+  hn: p.hn,
+  phone: p.phone,
+  firstName: p.firstName,
+  lastName: p.lastName,
+  edd: p.edd,
+  diabetesType: p.diabetesType as DiabetesType | null,
+  registered: p.registeredAt !== null,
+  lastReadingDate: p.lastReadingDate,
+  unread: p.unread,
+  lastFollowUp: p.lastFollowUp,
+});
 
-export type DoctorData = {
-  doctor: Doctor;
-  patients: DoctorPatient[];
-  /** newest first */
-  invited: InvitedPatient[];
-  linkRequests: LinkRequest[];
-};
+const medicationOf = (m: ApiMessage): DoctorMessage["medication"] =>
+  m.medication
+    ? {
+        insulin: m.medication.insulin,
+        doseUnits: Number(m.medication.doseUnits),
+        injectTime: m.medication.injectTime,
+        more: m.medication.count - 1,
+      }
+    : null;
 
-let data: DoctorData | undefined;
-/** The real signed-in doctor (set by DoctorGate); the rest of the data is still the preview's. */
-let signedIn: Doctor | null = null;
-
-const listeners = new Set<() => void>();
-
-function subscribe(onChange: () => void) {
-  listeners.add(onChange);
-  return () => {
-    listeners.delete(onChange);
+function toDetail(d: ApiPatientDetail): DoctorPatient {
+  const p = d.profile;
+  const readings: Reading[] = d.readings.map((r) => ({
+    id: r.id,
+    date: r.date,
+    meal: r.meal,
+    testType: r.testType,
+    time: r.time,
+    value: r.value,
+    food: r.food,
+    note: r.note,
+    photo: null,
+  }));
+  return {
+    id: p.id,
+    hn: p.hn,
+    phone: p.phone,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    birthDate: p.birthDate,
+    edd: p.edd,
+    diagnosedAt: p.diagnosedAt,
+    diabetesType: p.diabetesType,
+    prepregWeightKg: p.prepregWeightKg,
+    heightCm: p.heightCm,
+    registeredAt: p.registeredAt,
+    book: { plans: d.plans, thresholds: d.thresholds, readings, registeredAt: p.registeredAt },
+    thresholds: d.thresholds,
+    readings,
+    prescriptions: d.prescriptions.map((rx) => ({
+      ...rx,
+      items: rx.items.map((i) => ({ ...i, doseUnits: Number(i.doseUnits) })),
+    })),
+    // test_reminder doesn't belong in the chat with the doctor (same as the patient app).
+    messages: d.messages
+      .filter((m) => m.sender !== "system" || m.kind === "med_update")
+      .map((m) => ({
+        id: m.id,
+        sender: m.sender,
+        at: m.at,
+        subject: m.subject,
+        body: m.body,
+        photos: m.photos.map((a) => attachmentUrl(p.id, a)),
+        readAt: m.readAt,
+        prescriptionId: m.prescriptionId,
+        medication: medicationOf(m),
+      })),
   };
 }
 
-export function setSignedInDoctor(doctor: Doctor) {
-  signedIn = doctor;
-  if (data && data.doctor.email !== doctor.email) {
-    data = { ...data, doctor };
+// ---------- A small cache per resource ----------
+
+function resource<T>(fetcher: () => Promise<T>) {
+  let value: T | undefined;
+  let loading: Promise<void> | undefined;
+  const listeners = new Set<() => void>();
+
+  const fetchNow = async () => {
+    value = await fetcher();
     listeners.forEach((l) => l());
+  };
+  const load = () => {
+    loading ??= fetchNow().catch((err) => {
+      loading = undefined; // lets error.tsx try again
+      throw err;
+    });
+    return loading;
+  };
+  const subscribe = (onChange: () => void) => {
+    listeners.add(onChange);
+    return () => {
+      listeners.delete(onChange);
+    };
+  };
+
+  return {
+    /** Suspends until the first load. */
+    useValue(): T {
+      use(load());
+      return useSyncExternalStore(
+        subscribe,
+        () => value as T,
+        () => value as T,
+      );
+    },
+    /** Keeps what is on screen when the backend can't be reached. */
+    refresh: (): Promise<void> => (value === undefined ? load() : fetchNow().catch(() => {})),
+  };
+}
+
+const patients = resource(async () => (await getPatients()).map(toRow));
+const details = new Map<string, ReturnType<typeof resource<DoctorPatient | null>>>();
+
+function detail(id: string) {
+  let r = details.get(id);
+  if (!r) {
+    r = resource<DoctorPatient | null>(async () => {
+      try {
+        return toDetail(await getPatient(id));
+      } catch (err) {
+        // No such patient, or not this doctor's patient.
+        if (err instanceof ApiError && err.status === 404) return null;
+        throw err;
+      }
+    });
+    details.set(id, r);
   }
+  return r;
 }
 
-function update(patientId: string, change: (p: DoctorPatient) => DoctorPatient) {
-  if (!data) return;
-  data = { ...data, patients: data.patients.map((p) => (p.id === patientId ? change(p) : p)) };
-  listeners.forEach((l) => l());
+/** Refresh when the doctor comes back to the window, and every `everyMs` while it is in view. */
+function useLiveRefresh(refresh: () => unknown, everyMs: number) {
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(onVisible, everyMs);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
+    };
+  }, [refresh, everyMs]);
 }
 
-export function useDoctorData(): DoctorData {
-  use(browser("Mock dashboard data is created in the browser, relative to today."));
-  data ??= { ...seed(new Date()), ...(signedIn ? { doctor: signedIn } : {}) };
-  const current = useSyncExternalStore(
-    subscribe,
-    () => data,
-    () => undefined,
-  );
-  if (!current) throw new Error("doctor data not loaded");
-  return current;
+// ---------- Hooks ----------
+
+/** The doctor's patients, newest first. Refreshes every 30 s while the list is open. */
+export function usePatients(): PatientRow[] {
+  const rows = patients.useValue();
+  useLiveRefresh(patients.refresh, 30_000);
+  return rows;
 }
 
-export function usePatient(id: string): DoctorPatient | undefined {
-  return useDoctorData().patients.find((p) => p.id === id);
+/** null = not found (or not this doctor's patient). Refreshes every 15 s so new messages show up. */
+export function usePatient(id: string): DoctorPatient | null {
+  const r = detail(id);
+  const p = r.useValue();
+  useLiveRefresh(r.refresh, 15_000);
+  return p;
 }
 
-const newId = () => Math.random().toString(36).slice(2, 10);
-
-export class AddPatientError extends Error {}
-
-/**
- * Lets the patient sign in with this HN + mobile number (they link LINE at the clinic the first time,
- * then fill in their profile). Mirrors the backend rules: HN up to 50 characters and unique, mobile 0XXXXXXXXX.
- */
-export function addPatient(hn: string, phone: string) {
-  if (!data) return;
-  const taken = data.patients.some((p) => p.hn === hn) || data.invited.some((p) => p.hn === hn);
-  if (taken) throw new AddPatientError(`HN ${hn} มีอยู่ในระบบแล้ว`);
-  data = { ...data, invited: [{ hn, phone, addedAt: new Date().toISOString() }, ...data.invited] };
-  listeners.forEach((l) => l());
+/** First-time sign-in codes. The patient waits in the room for it, so check every 3 s. */
+export function useLinkRequests(): LinkRequest[] {
+  const [requests, setRequests] = useState<LinkRequest[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      getLinkRequests().then(
+        (r) => {
+          if (live) setRequests(r);
+        },
+        () => {},
+      );
+    load();
+    const timer = setInterval(load, 3_000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, []);
+  return requests;
 }
 
-/** Same shape as the patient's "ข้อความใหม่": subject, message, up to 4 photos. */
-export function sendDoctorMessage(patientId: string, reply: { subject: string; body: string; photos: string[] }) {
-  update(patientId, (p) => ({
-    ...p,
-    messages: [
-      ...p.messages,
-      { id: newId(), sender: "doctor", at: new Date().toISOString(), ...reply, readAt: null },
-    ],
-  }));
+// ---------- Actions (throw ApiError; nothing is saved then) ----------
+
+/** Lets the patient sign in with this HN + mobile number. 409 when the HN is already in the system. */
+export async function addPatient(hn: string, phone: string) {
+  const { id } = await postPatient(hn, phone);
+  await patients.refresh();
+  return id;
 }
 
-export function markPatientMessagesRead(patientId: string) {
-  const now = new Date().toISOString();
-  const p = data?.patients.find((x) => x.id === patientId);
-  if (!p?.messages.some((m) => m.sender === "patient" && !m.readAt)) return;
-  update(patientId, (x) => ({
-    ...x,
-    messages: x.messages.map((m) => (m.sender === "patient" && !m.readAt ? { ...m, readAt: now } : m)),
-  }));
+/** Same form as the patient's "ข้อความใหม่": subject, message, up to 4 JPEG photos (data URLs). */
+export async function sendDoctorMessage(
+  patientId: string,
+  reply: { subject: string; body: string; photos: string[] },
+) {
+  const form = new FormData();
+  form.append("subject", reply.subject);
+  form.append("body", reply.body);
+  for (const [i, dataUrl] of reply.photos.entries()) {
+    form.append("photo", await (await fetch(dataUrl)).blob(), `photo-${i + 1}.jpg`);
+  }
+  await postReply(patientId, form);
+  await Promise.all([detail(patientId).refresh(), patients.refresh()]);
 }
 
-export function addPrescription(patientId: string, rx: Omit<DoctorPrescription, "id" | "prescribedAt" | "doctor">) {
-  const at = new Date().toISOString();
-  const doctor = data?.doctor.name ?? "";
-  const first = rx.items[0];
-  update(patientId, (p) => ({
-    ...p,
-    prescriptions: [{ ...rx, id: newId(), prescribedAt: at, doctor }, ...p.prescriptions],
-    messages: [
-      ...p.messages,
-      {
-        id: newId(),
-        sender: "system",
-        at,
-        subject: "",
-        body: first
-          ? `ส่งคำสั่งยาใหม่ให้ผู้ป่วย · ${rx.items.map((i) => `${i.insulin} ${i.doseUnits} ยูนิต`).join(" · ")}`
-          : "ส่งคำสั่งยาใหม่ให้ผู้ป่วย · หยุดยาทั้งหมด",
-        photos: [],
-        readAt: null,
-      },
-    ],
-  }));
+/** The doctor opened the chat: the patient's messages count as read. */
+export async function markPatientMessagesRead(patientId: string) {
+  await putMessagesRead(patientId).catch(() => {});
+  await Promise.all([detail(patientId).refresh(), patients.refresh()]);
 }
 
+export async function addPrescription(patientId: string, rx: { effectiveFrom: string; note: string; items: RxItem[] }) {
+  await postPrescription(patientId, rx);
+  await Promise.all([detail(patientId).refresh(), patients.refresh()]);
+}

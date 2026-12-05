@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useEffect } from "react";
+import { Suspense, use } from "react";
 import { browser } from "react-dom";
-import { setSignedInDoctor } from "@/lib/doctor/data";
 import { signOut, useSignedInDoctor } from "@/lib/doctor/session";
 import { Logo } from "../logo";
 
@@ -34,9 +33,6 @@ export function TopBar() {
 function DoctorMenu() {
   use(browser("The doctor's session is checked from the browser."));
   const doctor = useSignedInDoctor();
-  useEffect(() => {
-    if (doctor) setSignedInDoctor({ name: doctor.name, email: doctor.email });
-  }, [doctor]);
   if (!doctor) return null;
   return (
     <div className="ml-auto flex items-center gap-3">

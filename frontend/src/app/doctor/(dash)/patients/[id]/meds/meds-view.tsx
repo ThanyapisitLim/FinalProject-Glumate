@@ -4,15 +4,10 @@ import Link from "next/link";
 import { PlusIcon } from "@/components/icons";
 import { PatientNotFound, usePatientParam } from "@/components/doctor/patient-sidebar";
 import { Card, PageTitle, primaryBtn } from "@/components/doctor/ui";
-import { itemChanges, type ItemChange } from "@/lib/doctor/derive";
+import { ChangeLegend, RxChangeList } from "@/components/doctor/rx-changes";
+import { rxChanges } from "@/lib/doctor/derive";
 import { clockText } from "@/lib/doctor/dates";
 import { cx, formatDateYear, formatMonthShort, fromIsoDate, YEAR_OFFSET } from "@/lib/format";
-
-const CHIP: Record<ItemChange["kind"], string> = {
-  same: "bg-tint-2 text-on-primary",
-  changed: "bg-high-bg text-high",
-  new: "bg-low-bg text-low",
-};
 
 export function MedsView({ params }: { params: Promise<{ id: string }> }) {
   const p = usePatientParam(params);
@@ -37,8 +32,8 @@ export function MedsView({ params }: { params: Promise<{ id: string }> }) {
         <Card className="overflow-hidden">
           <ol>
             {list.map((rx, i) => {
-              const at = new Date(rx.prescribedAt);
-              const { changes, stopped } = itemChanges(rx, list[i + 1]);
+              const at = fromIsoDate(rx.prescribedAt);
+              const changes = rxChanges(rx, list[i + 1]);
               return (
                 <li
                   key={rx.id}
@@ -57,7 +52,7 @@ export function MedsView({ params }: { params: Promise<{ id: string }> }) {
                         <p className="text-[14px]">{at.getFullYear() + YEAR_OFFSET}</p>
                       </div>
                     </div>
-                    <p className="text-[15px] text-muted">{clockText(at)}</p>
+                    <p className="text-[15px] text-muted">{clockText(new Date(rx.createdAt))}</p>
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -74,43 +69,9 @@ export function MedsView({ params }: { params: Promise<{ id: string }> }) {
                         เริ่มใช้ <b className="text-ink">{formatDateYear(fromIsoDate(rx.effectiveFrom))}</b>
                       </p>
                     </div>
-                    <table className="mt-3">
-                      <tbody>
-                        {rx.items.map((item, j) => {
-                          const c = changes[j];
-                          return (
-                            <tr key={`${item.insulin}-${item.injectTime}`}>
-                              <th scope="row" className="py-2 pr-8 text-left text-[17px] font-bold text-ink">
-                                {item.insulin}
-                              </th>
-                              <td className="py-2 pr-4">
-                                <span className={cx("inline-block rounded-[12px] px-3 py-1.5 text-[17px] font-bold", CHIP[c.kind])}>
-                                  {c.kind === "changed"
-                                    ? `${c.from} → ${item.doseUnits} ยูนิต`
-                                    : c.kind === "new"
-                                      ? `เพิ่มใหม่ ${item.doseUnits} ยูนิต`
-                                      : `${item.doseUnits} ยูนิต`}
-                                </span>
-                              </td>
-                              <td className="py-2 text-[17px] text-muted">{item.injectTime}</td>
-                            </tr>
-                          );
-                        })}
-                        {stopped.map((item) => (
-                          <tr key={`stop-${item.insulin}-${item.injectTime}`}>
-                            <th scope="row" className="py-2 pr-8 text-left text-[17px] font-bold text-muted line-through">
-                              {item.insulin}
-                            </th>
-                            <td className="py-2 pr-4">
-                              <span className="inline-block rounded-[12px] bg-missed-bg px-3 py-1.5 text-[17px] font-bold text-missed">
-                                หยุดยา
-                              </span>
-                            </td>
-                            <td className="py-2 text-[17px] text-muted">{item.injectTime}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <div className="mt-3 max-w-[760px]">
+                      <RxChangeList changes={changes} />
+                    </div>
                     {rx.note ? (
                       <p className="mt-3 inline-block rounded-[12px] bg-tint-1 px-4 py-2 text-[16px] text-body">
                         หมายเหตุถึงผู้ป่วย: {rx.note}
@@ -123,19 +84,9 @@ export function MedsView({ params }: { params: Promise<{ id: string }> }) {
           </ol>
         </Card>
       )}
-      <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-body">
-        {[
-          ["bg-high-bg", "ปรับขนาดยา"],
-          ["bg-low-bg", "เพิ่มยาใหม่"],
-          ["bg-tint-2", "คงเดิม"],
-          ["bg-missed-bg", "หยุดยา"],
-        ].map(([c, l]) => (
-          <li key={l} className="flex items-center gap-2">
-            <span className={cx("size-5 rounded-[6px]", c)} />
-            {l}
-          </li>
-        ))}
-      </ul>
+      <div className="mt-5">
+        <ChangeLegend />
+      </div>
     </>
   );
 }

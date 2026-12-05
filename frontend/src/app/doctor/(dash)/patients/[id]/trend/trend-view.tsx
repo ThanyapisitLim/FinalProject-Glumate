@@ -9,7 +9,6 @@ import {
   MEALS,
   TEST_TYPES,
   TYPE_LABEL_LONG,
-  currentPlan,
   readingStatus,
   statsBetween,
   thresholdText,
@@ -75,7 +74,7 @@ export function TrendView({ params }: { params: Promise<{ id: string }> }) {
 }
 
 function TypeCard({ patient: p, type, view, now }: { patient: DoctorPatient; type: TestType; view: View; now: Date }) {
-  const threshold = currentPlan(p, now).thresholds[type];
+  const threshold = p.thresholds[type];
   const stats =
     view === "day"
       ? weekStats(p, type, now)

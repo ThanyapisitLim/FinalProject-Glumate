@@ -11,7 +11,7 @@ import {
   DIABETES_CHIP,
   TEST_TYPES,
   TYPE_LABEL,
-  currentPlan,
+  bmiOf,
   gaText,
   thresholdText,
   unreadCount,
@@ -26,22 +26,24 @@ export function OverviewView({ params }: { params: Promise<{ id: string }> }) {
   const now = new Date(useNow(60_000));
   if (!p) return <PatientNotFound />;
   const base = `/doctor/patients/${p.id}`;
-  const gain = Math.round((p.weightKg - p.prepregWeightKg) * 10) / 10;
+  const ga = gaText(p.edd, now);
+  const bmi = bmiOf(p);
+  const date = (iso: string | null) => (iso ? formatDateYear(fromIsoDate(iso)) : "–");
 
   return (
     <>
       <PageTitle title="ภาพรวม" />
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-4">
-        <Fact label="อายุครรภ์" value={`${gaText(p, now)} สัปดาห์`} />
-        <Fact label="EDD" value={formatDateYear(fromIsoDate(p.edd))} />
+        <Fact label="อายุครรภ์" value={ga ? `${ga} สัปดาห์` : "–"} />
+        <Fact label="EDD" value={date(p.edd)} />
         <Fact
-          label="น้ำหนักปัจจุบัน"
-          value={`${p.weightKg} กก.`}
-          note={`${gain >= 0 ? "+" : ""}${gain} จากก่อนตั้งครรภ์`}
+          label="น้ำหนักก่อนตั้งครรภ์"
+          value={p.prepregWeightKg ? `${p.prepregWeightKg} กก.` : "–"}
+          note={bmi ? `BMI ${bmi}` : undefined}
         />
-        <Fact label="ประเภทเบาหวาน" value={DIABETES_CHIP[p.diabetesType].label} />
-        <Fact label="วันที่วินิจฉัย" value={formatDateYear(fromIsoDate(p.diagnosedAt))} />
+        <Fact label="ประเภทเบาหวาน" value={p.diabetesType ? DIABETES_CHIP[p.diabetesType].label : "–"} />
+        <Fact label="วันที่วินิจฉัย" value={date(p.diagnosedAt)} />
       </div>
 
       <Glucose7Days patient={p} now={now} />
@@ -82,7 +84,6 @@ function ArrowLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 function Glucose7Days({ patient: p, now }: { patient: DoctorPatient; now: Date }) {
-  const plan = currentPlan(p, now);
   return (
     <Card className="mt-6 p-5 md:p-7">
       <SectionHead title="ระดับน้ำตาล 7 วันล่าสุด" />
@@ -92,9 +93,9 @@ function Glucose7Days({ patient: p, now }: { patient: DoctorPatient; now: Date }
           return (
             <div key={type} className="rounded-[18px] border-[1.5px] border-divider p-4 xl:p-5">
               <p className="text-[17px] font-bold whitespace-nowrap text-ink">{TYPE_LABEL[type]}</p>
-              <p className="text-[14px] text-muted">เป้า {thresholdText(plan.thresholds[type])}</p>
+              <p className="text-[14px] text-muted">เป้า {thresholdText(p.thresholds[type])}</p>
               <p className="mt-4 text-[14px] text-muted">ค่าเฉลี่ย</p>
-              <AvgValue avg={s.avg} threshold={plan.thresholds[type]} count={s.count} />
+              <AvgValue avg={s.avg} threshold={p.thresholds[type]} count={s.count} />
             </div>
           );
         })}
@@ -150,7 +151,8 @@ function Regimen({ patient: p, base }: { patient: DoctorPatient; base: string })
             <div key={`${i.insulin}-${i.injectTime}`} className="flex items-center justify-between rounded-[16px] bg-tint-1 px-5 py-4">
               <div>
                 <p className="text-[17px] font-bold text-ink">
-                  {i.insulin} ({i.kind.split(" · ")[0].replace("Regular insulin", "RI")})
+                  {i.insulin}
+                  {i.kind ? ` (${i.kind.split(" · ")[0].replace("Regular insulin", "RI")})` : ""}
                 </p>
                 <p className="mt-1 text-[15px] text-muted">{i.injectTime}</p>
               </div>

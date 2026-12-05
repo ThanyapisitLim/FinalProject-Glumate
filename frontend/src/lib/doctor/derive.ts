@@ -1,8 +1,10 @@
-/** Numbers the dashboard shows, worked out from a patient's plan, readings, prescriptions and messages. */
-import { addDays, daysBetween, fromIsoDate, toIsoDate } from "../format";
+/** Numbers and labels the dashboard shows, worked out from the patient's data. */
+import { addDays, ageInYears, calcBmi, daysBetween, fromIsoDate, toIsoDate } from "../format";
 import { glucoseStatus, type GlucoseStatus, type Meal, type TestType, type Threshold } from "../glucose";
+import type { Reading } from "../logbook";
 import type { DiabetesType } from "../patient";
-import type { DoctorPatient, DoctorPlan, DoctorPrescription, DoctorReading, RxItem } from "./data";
+import { prescriptionChanges, type RxChange as SharedRxChange } from "../prescription-changes";
+import type { DoctorPatient, DoctorPrescription, RxItem } from "./data";
 
 export const TEST_TYPES: TestType[] = ["pre", "pp1h", "pp2h"];
 export const MEALS: Meal[] = ["breakfast", "lunch", "dinner"];
@@ -26,80 +28,35 @@ export const DIABETES_CHIP: Record<DiabetesType, { label: string; className: str
   type2: { label: "DM type 2", className: "bg-low-bg text-low" },
 };
 
-/** Minutes after the meal at which each test type is due. */
-const OFFSET_MIN: Record<TestType, number> = { pre: 0, pp1h: 60, pp2h: 120 };
-/** A slot turns into "ลืมกรอก" this long after its due time. */
-const MISSED_AFTER_MIN = 60;
+type Named = { firstName: string | null; lastName: string | null; hn: string };
 
-export const fullName = (p: Pick<DoctorPatient, "firstName" | "lastName">) => `${p.firstName} ${p.lastName}`;
-export const initialOf = (p: Pick<DoctorPatient, "firstName">) => p.firstName.slice(0, 1);
+/** "นภัส ใจงาม"; patients who haven't registered only have an HN. */
+export const fullName = (p: Named) => [p.firstName, p.lastName].filter(Boolean).join(" ") || `HN ${p.hn}`;
+export const initialOf = (p: Named) => (p.firstName ?? p.lastName ?? "?").slice(0, 1);
 
-export function gestationalAge(p: DoctorPatient, now: Date) {
-  const total = 280 - daysBetween(now, fromIsoDate(p.edd));
+/** Weeks + days today, from the EDD (280 days). null without an EDD. */
+export function gestationalAge(edd: string | null, now: Date) {
+  if (!edd) return null;
+  const total = 280 - daysBetween(now, fromIsoDate(edd));
+  if (total < 0 || total > 44 * 7) return null;
   return { weeks: Math.floor(total / 7), days: total % 7 };
 }
 
-export const gaText = (p: DoctorPatient, now: Date) => {
-  const ga = gestationalAge(p, now);
-  return `${ga.weeks}+${ga.days}`;
+/** "30+2" or null */
+export const gaText = (edd: string | null, now: Date) => {
+  const ga = gestationalAge(edd, now);
+  return ga ? `${ga.weeks}+${ga.days}` : null;
 };
 
-export const planOn = (p: DoctorPatient, date: string): DoctorPlan | null =>
-  p.plans.findLast((x) => x.effectiveFrom <= date) ?? null;
+export const ageOf = (p: DoctorPatient, now: Date) => (p.birthDate ? ageInYears(fromIsoDate(p.birthDate), now) : null);
+export const bmiOf = (p: DoctorPatient) =>
+  p.prepregWeightKg && p.heightCm ? calcBmi(p.prepregWeightKg, p.heightCm) : null;
 
-/** The plan in force today, or the first one when it hasn't started yet. */
-export const currentPlan = (p: DoctorPatient, now: Date): DoctorPlan =>
-  planOn(p, toIsoDate(now)) ?? p.plans[0];
-
-export function scheduledTypesFor(plan: DoctorPlan | null, date: string): TestType[] {
-  if (!plan || date < plan.effectiveFrom) return [];
-  if (plan.mode === "all") return TEST_TYPES;
-  const n = daysBetween(fromIsoDate(plan.effectiveFrom), fromIsoDate(date));
-  return [plan.rotation[n % plan.rotation.length]];
-}
-
-export const scheduledTypes = (p: DoctorPatient, date: string) => scheduledTypesFor(planOn(p, date), date);
-
-function addMinutes(hhmm: string, minutes: number) {
-  const [h, m] = hhmm.split(":").map(Number);
-  const total = h * 60 + m + minutes;
-  return `${String(Math.floor(total / 60) % 24).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
-}
-
-export const dueTime = (plan: DoctorPlan, meal: Meal, type: TestType) =>
-  addMinutes(plan.mealTimes[meal], OFFSET_MIN[type]);
-
-export function thresholdOn(p: DoctorPatient, date: string, type: TestType): Threshold {
-  return (planOn(p, date) ?? p.plans[0]).thresholds[type];
-}
-
-export const readingStatus = (p: DoctorPatient, r: DoctorReading): GlucoseStatus =>
-  glucoseStatus(r.value, thresholdOn(p, r.date, r.testType));
+export const readingStatus = (p: DoctorPatient, r: Reading): GlucoseStatus =>
+  glucoseStatus(r.value, p.thresholds[r.testType]);
 
 export const thresholdText = (t: Threshold) => (t.maxInclusive ? `${t.min}–${t.max}` : `< ${t.max}`);
 export const thresholdWords = (t: Threshold) => (t.maxInclusive ? `${t.min}–${t.max}` : `น้อยกว่า ${t.max}`);
-
-export type Slot =
-  | { kind: "reading"; reading: DoctorReading; status: GlucoseStatus }
-  | { kind: "missed" }
-  | { kind: "pending"; time: string }
-  | { kind: "none" };
-
-export function slotState(p: DoctorPatient, date: string, meal: Meal, type: TestType, now: Date): Slot {
-  const reading = p.readings.find((r) => r.date === date && r.meal === meal && r.testType === type);
-  if (reading) return { kind: "reading", reading, status: readingStatus(p, reading) };
-  const plan = planOn(p, date);
-  if (!plan || !scheduledTypesFor(plan, date).includes(type)) return { kind: "none" };
-  const time = dueTime(plan, meal, type);
-  const [h, m] = time.split(":").map(Number);
-  const d = fromIsoDate(date);
-  const due = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m + MISSED_AFTER_MIN);
-  return now >= due ? { kind: "missed" } : { kind: "pending", time };
-}
-
-export function lastReadingDate(p: DoctorPatient): string | null {
-  return p.readings.reduce<string | null>((a, r) => (a === null || r.date > a ? r.date : a), null);
-}
 
 export type Stats = { avg: number | null; inRangePct: number | null; count: number };
 
@@ -115,54 +72,32 @@ export function statsBetween(p: DoctorPatient, type: TestType, fromIso: string, 
   };
 }
 
-/** 7 days ending `weeksAgo` weeks before today. */
-export function weekStats(p: DoctorPatient, type: TestType, now: Date, weeksAgo = 0) {
-  const end = addDays(now, -7 * weeksAgo);
-  return statsBetween(p, type, toIsoDate(addDays(end, -6)), toIsoDate(end));
+/** The 7 days up to today. */
+export function weekStats(p: DoctorPatient, type: TestType, now: Date) {
+  return statsBetween(p, type, toIsoDate(addDays(now, -6)), toIsoDate(now));
 }
 
 export const unreadCount = (p: DoctorPatient) =>
   p.messages.filter((m) => m.sender === "patient" && !m.readAt).length;
 
-/** "Humulin N 10u ก่อนนอน · Actrapid 4u-6u-6u ก่อนอาหาร" */
-export function regimenText(items: RxItem[]) {
-  if (!items.length) return null;
-  const byInsulin = new Map<string, RxItem[]>();
-  for (const i of items) byInsulin.set(i.insulin, [...(byInsulin.get(i.insulin) ?? []), i]);
-  return [...byInsulin.entries()]
-    .map(([name, rows]) => {
-      const when = rows.map((r) => r.injectTime.replace(/\s*\d{1,2}:\d{2}$/, ""));
-      if (rows.length === 1) return `${name} ${rows[0].doseUnits}u ${when[0]}`;
-      const sameDose = rows.every((r) => r.doseUnits === rows[0].doseUnits);
-      const common = when.every((w) => w.startsWith("ก่อนอาหาร")) ? "ก่อนอาหาร" : when.join("/");
-      return sameDose
-        ? `${name} ${rows[0].doseUnits}u ${common} ${rows.length} มื้อ`
-        : `${name} ${rows.map((r) => `${r.doseUnits}u`).join("-")} ${common}`;
-    })
-    .join(" · ");
-}
-
-/** "NPH 10u · RI 4u" */
+/** "NPH 10u · RI 4u · NovoRapid 6u": the usual short name for NPH and regular insulin, the brand otherwise. */
 export function regimenShort(items: RxItem[]) {
   if (!items.length) return "คุมอาหาร";
-  return items.map((i) => `${i.kind.split(" · ")[0].replace("Regular insulin", "RI")} ${i.doseUnits}u`).join(" · ");
+  const short = (i: RxItem) =>
+    i.kind.startsWith("NPH") ? "NPH" : i.kind.startsWith("Regular insulin") ? "RI" : i.insulin;
+  return items.map((i) => `${short(i)} ${i.doseUnits}u`).join(" · ");
 }
 
-export type ItemChange = { kind: "same" } | { kind: "changed"; from: number } | { kind: "new" };
+export type RxChange = SharedRxChange<RxItem>;
 
-const itemKey = (i: RxItem) => `${i.insulin}|${i.injectTime}`;
+/** Each insulin with what changed since the prescription before (lib/prescription-changes.ts). */
+export const rxChanges = (rx: DoctorPrescription, previous: DoctorPrescription | undefined): RxChange[] =>
+  prescriptionChanges(rx.items, previous?.items);
 
-/** How each item of `rx` differs from the prescription before it. */
-export function itemChanges(rx: DoctorPrescription, previous: DoctorPrescription | undefined) {
-  const before = new Map((previous?.items ?? []).map((i) => [itemKey(i), i]));
-  const changes = rx.items.map((i): ItemChange => {
-    const old = before.get(itemKey(i));
-    if (!old) return { kind: "new" };
-    return old.doseUnits === i.doseUnits ? { kind: "same" } : { kind: "changed", from: old.doseUnits };
-  });
-  const now = new Set(rx.items.map(itemKey));
-  const stopped = (previous?.items ?? []).filter((i) => !now.has(itemKey(i)));
-  return { changes, stopped };
+/** The prescription sent before `rx` (prescriptions are newest first). */
+export function previousOf(list: DoctorPrescription[], rx: DoctorPrescription) {
+  const i = list.findIndex((x) => x.id === rx.id);
+  return i >= 0 ? list[i + 1] : undefined;
 }
 
 /** "ก่อนอาหารกลางวัน", "หลังอาหารเช้า 1 ชม." */

@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { use } from "react";
+import { browser } from "react-dom";
+import { useNow } from "@/lib/use-now";
 import { usePatient, type DoctorPatient } from "@/lib/doctor/data";
-import { fullName, initialOf, unreadCount } from "@/lib/doctor/derive";
+import { ageOf, fullName, initialOf, unreadCount } from "@/lib/doctor/derive";
 import { cx } from "@/lib/format";
 import {
   ChartIcon,
@@ -24,7 +26,9 @@ const SECTIONS = [
   { path: "/meds", label: "ประวัติยา", Icon: SyringeIcon },
 ] as const;
 
+/** Loads the patient in the URL (suspends). null = not found or not this doctor's patient. */
 export function usePatientParam(params: Promise<{ id: string }>) {
+  use(browser("The doctor's data is loaded in the browser with the session cookie."));
   const { id } = use(params);
   return usePatient(id);
 }
@@ -92,13 +96,15 @@ function BackLink() {
 }
 
 function PatientCard({ patient }: { patient: DoctorPatient }) {
+  const age = ageOf(patient, new Date(useNow(60_000)));
   return (
     <div className="flex items-center gap-3">
       <Avatar text={initialOf(patient)} className="size-16 text-[24px]" />
       <div className="min-w-0">
         <p className="truncate text-[20px] font-bold text-ink">{fullName(patient)}</p>
         <p className="text-[15px] text-muted">
-          HN {patient.hn} · {patient.age} ปี
+          HN {patient.hn}
+          {age !== null ? ` · ${age} ปี` : ""}
         </p>
       </div>
     </div>
