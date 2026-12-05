@@ -19,7 +19,16 @@ export type ChatMessage =
       /** when the doctor read it */
       readAt: string | null;
     }
-  | { id: string; sender: "doctor"; at: string; body: string; readAt: string | null }
+  | {
+      id: string;
+      sender: "doctor";
+      at: string;
+      subject: string;
+      body: string;
+      /** image URLs */
+      photos: string[];
+      readAt: string | null;
+    }
   | {
       id: string;
       sender: "system";
@@ -68,7 +77,10 @@ function fromApi(m: ApiMessage): ChatMessage | null {
     const photos = m.photos.map((id) => `/api/messages/attachments/${id}`);
     return { id: m.id, sender: "patient", at: m.at, subject: m.subject, body: m.body, photos, readAt: m.readAt };
   }
-  if (m.sender === "doctor") return { id: m.id, sender: "doctor", at: m.at, body: m.body, readAt: m.readAt };
+  if (m.sender === "doctor") {
+    const photos = m.photos.map((id) => `/api/messages/attachments/${id}`);
+    return { id: m.id, sender: "doctor", at: m.at, subject: m.subject, body: m.body, photos, readAt: m.readAt };
+  }
   if (m.kind === "med_update" && m.prescriptionId && m.medication) {
     const { insulin, injectTime, doseUnits, count } = m.medication;
     return {

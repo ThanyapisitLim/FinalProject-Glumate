@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, use, useEffect, type ReactNode } from "react";
+import { Fragment, use, useEffect } from "react";
 import { browser } from "react-dom";
-import { ChevronLeftIcon, PlusIcon, SyringeIcon } from "@/components/icons";
-import { primaryButtonClass } from "@/components/ui";
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SyringeIcon } from "@/components/icons";
+import { RxChangeBadges } from "@/components/rx-change-badge";
 import { markChatRead, refreshChat, useChat, type ChatMessage, type Doctor } from "@/lib/chat";
+import { prescriptionChanges } from "@/lib/prescription-changes";
+import { usePrescriptions, type Prescription } from "@/lib/prescriptions";
 import {
   cx,
   formatDayLabel,
@@ -25,6 +27,8 @@ export function ChatView() {
   use(browser("The chat is loaded in the browser and kept in memory."));
   useRequirePatient();
   const chat = useChat();
+  // The "คำสั่งยาใหม่" cards say what changed in each prescription.
+  const prescriptions = usePrescriptions();
   const now = new Date(useNow(30_000));
 
   // Oldest first, as the API sends them.
@@ -94,7 +98,7 @@ export function ChatView() {
                 </span>
               </li>
             ) : null}
-            <li>{renderItem(item, chat.doctor)}</li>
+            <li>{renderItem(item, chat.doctor, prescriptions)}</li>
           </Fragment>
         ))}
       </ol>
@@ -110,27 +114,66 @@ export function ChatView() {
   );
 }
 
-function renderItem(item: ChatMessage, doctor: Doctor) {
+function renderItem(item: ChatMessage, doctor: Doctor, prescriptions: Prescription[]) {
   const time = formatTime(new Date(item.at));
+  const doctorName = doctor.name || t("คุณหมอ");
 
+  // A new prescription from the doctor: the whole card opens its details.
   if (item.sender === "system") {
+    const n = prescriptions.findIndex((rx) => rx.id === item.prescriptionId);
+    // Falls back to the first insulin only if the prescription isn't loaded.
+    const changes = n >= 0 ? prescriptionChanges(prescriptions[n].items, prescriptions[n + 1]?.items) : null;
     return (
-      <SystemRow icon={<SyringeIcon size={18} />} time={time}>
-        <p className="text-[14px] font-bold text-accent">{t("ปรับยา")}</p>
-        <p className="mt-2 text-[18px] font-bold text-ink">{item.title}</p>
-        <p className="mt-1 text-[28px] leading-tight font-bold text-accent">
-          {item.dose} {t("ยูนิต")}
-        </p>
-        {item.more ? (
-          <p className="mt-1 text-[14px] text-muted">{t("และยาอีก {n} รายการ", { n: item.more })}</p>
-        ) : null}
-        <Link
-          href={`/meds/${item.prescriptionId}`}
-          className={cx(primaryButtonClass, "mt-4 h-12 text-[16px]")}
-        >
-          {t("ดูรายละเอียด")}
-        </Link>
-      </SystemRow>
+      <div className="flex items-end gap-2 pr-2 min-[360px]:pr-6">
+        <DoctorAvatar doctor={doctor} />
+        <div className="w-full max-w-[320px] min-w-0 md:max-w-[360px]">
+          <Sender name={doctorName} time={time} />
+          <Link
+            href={`/meds/${item.prescriptionId}`}
+            className="block rounded-[20px] rounded-bl-md border-[1.5px] border-[#F7C948] bg-notice-bg p-4 transition hover:brightness-[0.98] focus-visible:ring-[3px] focus-visible:ring-accent/30 focus-visible:outline-none"
+          >
+            <span className="flex items-center gap-2 text-[14px] font-bold text-notice">
+              <SyringeIcon size={18} />
+              {t("คำสั่งยาใหม่")}
+            </span>
+            {changes ? (
+              <span className="mt-2 block divide-y divide-[#F7C948]/40 rounded-[14px] bg-white/75 px-3">
+                {changes.map((c, i) => {
+                  const stopped = c.status === "stopped";
+                  return (
+                    <span key={i} className="block py-2.5">
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className={cx("min-w-0 font-bold", stopped ? "text-muted line-through" : "text-ink")}>
+                          {c.item.insulin}
+                        </span>
+                        <span className={cx("shrink-0 font-bold", stopped ? "text-muted line-through" : "text-accent")}>
+                          {c.item.doseUnits} {t("ยูนิต")}
+                        </span>
+                      </span>
+                      <span className="block text-[14px] text-muted">{c.item.injectTime}</span>
+                      <RxChangeBadges change={c} className="mt-1.5" />
+                    </span>
+                  );
+                })}
+              </span>
+            ) : (
+              <>
+                <span className="mt-2 block text-[17px] font-bold text-ink">{item.title}</span>
+                <span className="block text-[26px] leading-tight font-bold text-accent">
+                  {item.dose} {t("ยูนิต")}
+                </span>
+                {item.more ? (
+                  <span className="mt-0.5 block text-[14px] text-body">{t("และยาอีก {n} รายการ", { n: item.more })}</span>
+                ) : null}
+              </>
+            )}
+            <span className="mt-3 flex items-center justify-end gap-1 text-[15px] font-bold text-accent">
+              {t("ดูรายละเอียด")}
+              <ChevronRightIcon size={18} strokeWidth={2.4} />
+            </span>
+          </Link>
+        </div>
+      </div>
     );
   }
 
@@ -138,78 +181,47 @@ function renderItem(item: ChatMessage, doctor: Doctor) {
     return (
       <div className="flex items-end gap-2 pr-2 min-[360px]:pr-6">
         <DoctorAvatar doctor={doctor} />
-        <div className="max-w-[78%] min-w-0 rounded-[20px] rounded-bl-md bg-surface px-4 py-3 text-[16px] whitespace-pre-line text-body shadow-card md:max-w-[70%]">
-          {item.body}
+        <div className="max-w-[82%] min-w-0 md:max-w-[70%]">
+          <Sender name={doctorName} time={time} />
+          <div className="min-w-[180px] rounded-[20px] rounded-bl-md bg-surface px-4 py-3 shadow-card">
+            <MessageContent subject={item.subject} body={item.body} photos={item.photos} />
+          </div>
         </div>
-        <time className="shrink-0 pb-1 text-[12px] text-muted">{time}</time>
       </div>
     );
   }
 
   return (
-    <div className="flex items-end justify-end gap-2 pl-2 min-[360px]:pl-6">
-      <span className="flex shrink-0 flex-col items-end pb-1 text-[12px] text-muted">
-        {item.readAt ? <span>{t("อ่านแล้ว")}</span> : null}
-        <time>{time}</time>
-      </span>
-      <div className="max-w-[82%] min-w-0 rounded-[20px] rounded-br-md bg-primary-surface px-4 py-3 md:max-w-[70%]">
-        {item.subject ? (
-          <p className="text-[16px] font-bold text-ink">{item.subject}</p>
-        ) : null}
-        {item.body ? (
-          <p className="mt-1 text-[15px] whitespace-pre-line text-body">
-            {item.body}
-          </p>
-        ) : null}
-        {item.photos.length ? (
-          <ul className="mt-2.5 grid grid-cols-2 gap-1.5">
-            {item.photos.map((src, i) => (
-              <li
-                key={i}
-                className="aspect-square overflow-hidden rounded-[12px] bg-white/50"
-              >
-                {/* Opens the photo full size. */}
-                <a
-                  href={src}
-                  target="_blank"
-                  rel="noopener"
-                  className="block size-full"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- private photo behind the session cookie */}
-                  <img
-                    src={src}
-                    alt={t("รูปที่ {n}", { n: i + 1 })}
-                    className="size-full object-cover"
-                  />
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+    <div className="flex justify-end pl-8 min-[360px]:pl-12">
+      <div className="max-w-full min-w-0 md:max-w-[70%]">
+        <Sender name={t("คุณ")} time={time} read={!!item.readAt} right />
+        <div className="min-w-[180px] rounded-[20px] rounded-br-md bg-primary-surface px-4 py-3">
+          <MessageContent subject={item.subject} body={item.body} photos={item.photos} />
+        </div>
       </div>
     </div>
   );
 }
 
-function SystemRow({
-  icon,
-  time,
-  children,
-}: {
-  icon: ReactNode;
-  time: string;
-  children: ReactNode;
-}) {
+/** Who wrote it and when, above the bubble. */
+function Sender({ name, time, read, right }: { name: string; time: string; read?: boolean; right?: boolean }) {
   return (
-    <div className="flex items-end gap-2 pr-2 min-[360px]:pr-6">
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-tint-3 text-accent">
-        {icon}
-      </span>
-      <div className="w-full max-w-[300px] min-w-0 rounded-[22px] bg-surface p-4 shadow-card md:max-w-[340px] md:p-5">
-        {children}
-      </div>
-      <time className="shrink-0 pb-1 text-[12px] text-muted">{time}</time>
-    </div>
+    <p className={cx("mb-1 px-1 text-[13px] text-muted", right && "text-right")}>
+      <span className="font-bold text-body">{name}</span> · <time>{time}</time>
+      {read ? ` · ${t("อ่านแล้ว")}` : null}
+    </p>
+  );
+}
+
+/** The subject as a heading, then the message under a thin line, then photos. Same on both sides. */
+function MessageContent({ subject, body, photos }: { subject: string; body: string; photos: string[] }) {
+  return (
+    <>
+      {subject ? <p className="text-[17px] leading-snug font-bold text-ink">{subject}</p> : null}
+      {subject && body ? <hr className="my-2 border-ink/10" /> : null}
+      {body ? <p className="text-[16px] whitespace-pre-line text-body">{body}</p> : null}
+      <Photos photos={photos} />
+    </>
   );
 }
 
@@ -224,5 +236,22 @@ function DoctorAvatar({ doctor, size = "sm" }: { doctor: Doctor; size?: "sm" | "
     >
       {doctor.initials}
     </span>
+  );
+}
+
+/** Photos attached to a message, from either side. Tapping one opens it full size. */
+function Photos({ photos }: { photos: string[] }) {
+  if (!photos.length) return null;
+  return (
+    <ul className="mt-2.5 grid grid-cols-2 gap-1.5">
+      {photos.map((src, i) => (
+        <li key={i} className="aspect-square overflow-hidden rounded-[12px] bg-white/50">
+          <a href={src} target="_blank" rel="noopener" className="block size-full">
+            {/* eslint-disable-next-line @next/next/no-img-element -- private photo behind the session cookie */}
+            <img src={src} alt={t("รูปที่ {n}", { n: i + 1 })} className="size-full object-cover" />
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
