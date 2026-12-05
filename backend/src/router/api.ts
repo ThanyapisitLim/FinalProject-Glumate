@@ -6,10 +6,19 @@ import {
   doctorLogin,
   doctorLogout,
   getDoctorMe,
-  getDoctorPatients,
   getLinkRequests,
   startDoctorGoogleLogin,
 } from "../controller/doctor.js";
+import {
+  getPatient,
+  getPatientAttachment,
+  getPatients,
+  postDoctorMessage,
+  postPatient,
+  postPrescription,
+  putPatientMessagesRead,
+  requireOwnPatient,
+} from "../controller/doctor-patients.js";
 import { getLinkStatus, lineCallback, requestLink, startLineLogin, verifyLink } from "../controller/line.js";
 import { deletePhoto, getLogbook, getPhoto, putPhoto, putReading, removeReading } from "../controller/logbook.js";
 import { getMe, getMeLine, putMe } from "../controller/me.js";
@@ -68,6 +77,19 @@ api.get("/doctor/google/callback", doctorGoogleCallback);
 api.post("/doctor/login", doctorLogin);
 api.post("/doctor/logout", doctorLogout);
 api.get("/doctor/me", requireDoctor, getDoctorMe);
-api.get("/doctor/patients", requireDoctor, getDoctorPatients);
+// ผู้ป่วยในความดูแล (ดู controller/doctor-patients.ts)
+api.get("/doctor/patients", requireDoctor, getPatients);
+api.post("/doctor/patients", requireDoctor, postPatient);
+api.get("/doctor/patients/:id", requireDoctor, requireOwnPatient, getPatient);
+api.post(
+  "/doctor/patients/:id/messages",
+  requireDoctor,
+  requireOwnPatient,
+  raw({ type: "multipart/form-data", limit: "9mb" }),
+  postDoctorMessage,
+);
+api.put("/doctor/patients/:id/messages/read", requireDoctor, requireOwnPatient, putPatientMessagesRead);
+api.get("/doctor/patients/:id/attachments/:attachmentId", requireDoctor, requireOwnPatient, getPatientAttachment);
+api.post("/doctor/patients/:id/prescriptions", requireDoctor, requireOwnPatient, postPrescription);
 api.get("/doctor/link-requests", requireDoctor, getLinkRequests);
 api.delete("/doctor/patients/:id/line", requireDoctor, deletePatientLine);

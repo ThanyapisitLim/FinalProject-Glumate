@@ -84,10 +84,6 @@ export const getDoctorMe: RequestHandler = (_req, res) => {
   res.json(res.locals.doctor);
 };
 
-export const getDoctorPatients: RequestHandler = async (_req, res) => {
-  res.json(await listPatients(res.locals.doctorId));
-};
-
 /** รหัสผูก LINE ที่รออยู่ เฉพาะผู้ป่วยของแพทย์คนนี้ · หน้า dashboard ดึงซ้ำทุกไม่กี่วินาที */
 export const getLinkRequests: RequestHandler = async (_req, res) => {
   const patients = await listPatients(res.locals.doctorId);
