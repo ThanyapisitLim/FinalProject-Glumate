@@ -2,9 +2,13 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import { pool } from "./src/db/pool.js";
 import { errorHandler } from "./src/middleware/error-handler.js";
+import { securityHeaders } from "./src/middleware/security-headers.js";
 import { api } from "./src/router/api.js";
 
 const app = express();
+// ไม่บอกว่าใช้ Express
+app.disable("x-powered-by");
+app.use(securityHeaders);
 app.use(express.json());
 app.use(cookieParser());
 
