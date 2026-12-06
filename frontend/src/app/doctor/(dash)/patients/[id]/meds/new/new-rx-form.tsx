@@ -49,7 +49,9 @@ function cleanDose(v: string) {
 export function NewRxForm({ params }: { params: Promise<{ id: string }> }) {
   const p = usePatientParam(params);
   if (!p) return <PatientNotFound />;
-  return <Form key={p.id} patient={p} />;
+  // Next keeps this screen mounted between visits: start a fresh form from the latest regimen whenever a
+  // prescription is added, instead of showing the one just sent.
+  return <Form key={`${p.id}:${p.prescriptions[0]?.id ?? "none"}`} patient={p} />;
 }
 
 function Form({ patient: p }: { patient: DoctorPatient }) {
