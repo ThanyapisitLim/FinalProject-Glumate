@@ -83,7 +83,7 @@ export function ChatView() {
       </header>
 
       <ol
-        className={cx(WIDTH, "space-y-4 px-3 pt-4 pb-24 md:px-8 md:pt-6")}
+        className={cx(WIDTH, "space-y-4 px-4 pt-4 pb-24 md:px-8 md:pt-6")}
         aria-label={t("บทสนทนา")}
       >
         {rows.length === 0 ? (
