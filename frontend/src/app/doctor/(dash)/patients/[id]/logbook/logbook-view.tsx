@@ -7,8 +7,19 @@ import { Card, PageTitle } from "@/components/doctor/ui";
 import { MEALS, MEAL_LABEL, TEST_TYPES, TYPE_LABEL_LONG, thresholdWords } from "@/lib/doctor/derive";
 import { weekdayText } from "@/lib/doctor/dates";
 import type { DoctorPatient } from "@/lib/doctor/data";
-import { addDays, cx, daysBetween, formatDateRange, formatMonthShort, fromIsoDate, toIsoDate } from "@/lib/format";
+import {
+  addDays,
+  cx,
+  daysBetween,
+  formatDateRange,
+  formatMonthShort,
+  formatShortDate,
+  formatTime,
+  fromIsoDate,
+  toIsoDate,
+} from "@/lib/format";
 import type { TestType } from "@/lib/glucose";
+import { lateEntryMinutes } from "@/lib/logbook";
 import { planStart, slotState, type SlotState } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
 
@@ -145,10 +156,20 @@ function Cell({ slot }: { slot: SlotState }) {
     case "reading": {
       const tone = { ok: "bg-ok-bg text-ok", high: "bg-high-bg text-high", low: "bg-low-bg text-low" }[slot.status];
       const mark = { ok: "", high: " ↑", low: " ↓" }[slot.status];
+      const r = slot.reading;
+      const late = lateEntryMinutes(r);
+      const saved = new Date(r.recordedAt);
+      const savedText = `${formatShortDate(saved)} ${formatTime(saved)} น.`;
       return (
-        <td className={cx(CELL, tone)} title={`${slot.reading.time} น.`}>
-          {slot.reading.value}
+        <td
+          className={cx(CELL, tone, "relative")}
+          title={`ตรวจ ${r.time} น. · บันทึกเมื่อ ${savedText}${late ? ` (ย้อนหลัง ${lateText(late)})` : ""}`}
+        >
+          {r.value}
           {mark ? <span className="text-[13px]">{mark}</span> : null}
+          {late ? (
+            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-ink/45" aria-label="กรอกย้อนหลัง" />
+          ) : null}
         </td>
       );
     }
@@ -172,6 +193,11 @@ function Cell({ slot }: { slot: SlotState }) {
   }
 }
 
+/** "5 ชม." / "2 วัน" */
+function lateText(minutes: number) {
+  return minutes >= 24 * 60 ? `${Math.floor(minutes / (24 * 60))} วัน` : `${Math.floor(minutes / 60)} ชม.`;
+}
+
 function Legend() {
   const items = [
     ["bg-ok-bg border-ok/30", "ในเกณฑ์"],
@@ -189,6 +215,12 @@ function Legend() {
           {label}
         </li>
       ))}
+      <li className="flex items-center gap-2">
+        <span className="grid size-4 place-items-center">
+          <span className="size-2 rounded-full bg-ink/45" />
+        </span>
+        กรอกย้อนหลังเกิน 3 ชม. (ชี้ที่ช่องเพื่อดูเวลาที่บันทึก)
+      </li>
     </ul>
   );
 }
