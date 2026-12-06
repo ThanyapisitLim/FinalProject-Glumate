@@ -60,7 +60,7 @@ export const getDoctorMe: RequestHandler = (_req, res) => {
 export const getLinkRequests: RequestHandler = async (_req, res) => {
   const patients = await listPatients(res.locals.doctorId);
   const byId = new Map(patients.map((p) => [p.id, p]));
-  const requests = pendingLinkRequests(new Set(byId.keys())).map((r) => ({
+  const requests = (await pendingLinkRequests([...byId.keys()])).map((r) => ({
     ...r,
     hn: byId.get(r.patientId)?.hn,
     patientName: byId.get(r.patientId)?.name ?? null,

@@ -35,8 +35,8 @@ export const requestOtp: RequestHandler = async (req, res) => {
   }
   assertOtpDelivery();
   const account = `login:${hn}|${phone}`;
-  checkRequestLimit(account);
-  const { challengeId, code, ref } = createChallenge(account, patient?.id ?? null);
+  await checkRequestLimit(account);
+  const { challengeId, code, ref } = await createChallenge(account, patient?.id ?? null);
   if (patient) deliverOtp(patient, hn, ref, code);
   res.json({ next: "otp", challengeId, ref, channel: otpChannel });
 };
@@ -46,7 +46,7 @@ export const verifyOtp: RequestHandler = async (req, res) => {
   if (typeof challengeId !== "string" || typeof code !== "string" || !/^\d{6}$/.test(code)) {
     throw new HttpError(400, "รหัส OTP ไม่ถูกต้อง");
   }
-  const patientId = verifyChallenge(challengeId, code)?.patientId;
+  const patientId = (await verifyChallenge(challengeId, code))?.patientId;
   const profile = patientId && (await getProfile(patientId));
   if (!patientId || !profile) {
     throw new HttpError(401, "รหัสไม่ถูกต้องหรือหมดอายุ ถ้าไม่ได้รับรหัส ให้ตรวจ HN และเบอร์โทรอีกครั้ง");

@@ -180,6 +180,36 @@ CREATE TABLE support_requests (
 
 CREATE INDEX support_requests_patient_id_created_at_idx ON support_requests (patient_id, created_at);
 
+-- ---------- รหัส OTP / รหัสผูก LINE (migration 004) ----------
+-- อายุสั้น (5–10 นาที) ลบทิ้งเองตอนขอรหัสใหม่ · ไม่เก็บ HN เบอร์ หรือรหัส login ตรง ๆ (เก็บ HMAC)
+
+CREATE TABLE otp_challenges (
+  id                 uuid PRIMARY KEY,
+  account_hash       char(64)    NOT NULL, -- HMAC ของ "login:HN|เบอร์" / "link:HN|เบอร์"
+  patient_id         uuid REFERENCES patients (id) ON DELETE CASCADE, -- NULL = HN กับเบอร์ไม่ตรงกับใคร
+  code_hash          char(64)    NOT NULL,
+  link_code          char(6),              -- เฉพาะคำขอผูก LINE: แสดงใน dashboard แพทย์
+  ref                char(4)     NOT NULL,
+  attempts           smallint    NOT NULL DEFAULT 0,
+  expires_at         timestamptz NOT NULL,
+  link_line_user_id  varchar(64),
+  link_line_name     varchar(200),
+  link_line_picture  text,
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  CHECK ((link_line_user_id IS NULL) = (link_code IS NULL))
+);
+
+CREATE INDEX otp_challenges_account_hash_idx ON otp_challenges (account_hash);
+CREATE INDEX otp_challenges_expires_at_idx ON otp_challenges (expires_at);
+CREATE INDEX otp_challenges_link_patient_idx ON otp_challenges (patient_id) WHERE link_code IS NOT NULL;
+
+CREATE TABLE otp_requests (
+  account_hash  char(64)    NOT NULL,
+  requested_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX otp_requests_account_hash_requested_at_idx ON otp_requests (account_hash, requested_at);
+
 -- ---------- updated_at ----------
 
 CREATE FUNCTION set_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$

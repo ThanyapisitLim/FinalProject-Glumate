@@ -60,9 +60,9 @@ export const requestLink: RequestHandler = async (req, res) => {
   const line = linkedLine(req.cookies);
   const { hn, phone } = parseLogin(req.body);
   const account = `link:${hn}|${phone}`;
-  checkRequestLimit(account);
+  await checkRequestLimit(account);
   const patient = await findPatientByLogin(hn, phone);
-  const { challengeId, ref, code } = createChallenge(account, patient?.id ?? null, {
+  const { challengeId, ref, code } = await createChallenge(account, patient?.id ?? null, {
     lineUserId: line.sub,
     lineName: line.name,
     linePicture: line.picture,
@@ -78,7 +78,7 @@ export const verifyLink: RequestHandler = async (req, res) => {
   if (typeof challengeId !== "string" || typeof code !== "string" || !/^\d{6}$/.test(code)) {
     throw new HttpError(400, "รหัส OTP ไม่ถูกต้อง");
   }
-  const patientId = verifyChallenge(challengeId, code, line.sub)?.patientId;
+  const patientId = (await verifyChallenge(challengeId, code, line.sub))?.patientId;
   if (!patientId) throw new HttpError(401, "รหัสไม่ถูกต้องหรือหมดอายุ ขอรหัสจากคุณหมออีกครั้ง");
   await linkLine(patientId, line.sub);
   lineLink.clear(res);
