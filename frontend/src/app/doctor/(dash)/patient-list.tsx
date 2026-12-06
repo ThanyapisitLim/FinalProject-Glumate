@@ -10,7 +10,7 @@ import { usePatients, type PatientRow } from "@/lib/doctor/data";
 import { DIABETES_CHIP, fullName, gaText, gestationalAge } from "@/lib/doctor/derive";
 import { cx, formatDateYear, formatPhone, fromIsoDate } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
-import { AddPatientButton } from "./add-patient-dialog";
+import { AddPatientButton, EditPatientButton } from "./add-patient-dialog";
 import { LinkRequests } from "./link-requests";
 
 type SortValue = string | number | null;
@@ -173,7 +173,9 @@ function InvitedRow({ patient: p, highlight }: { patient: PatientRow; highlight:
       <td className="px-4 py-5">{dash}</td>
       <td className="px-4 py-5 text-muted">ยังไม่เคยส่ง</td>
       <td className="px-4 py-5">{dash}</td>
-      <td />
+      <td className="pr-4 text-right">
+        <EditPatientButton patient={p} />
+      </td>
     </tr>
   );
 }

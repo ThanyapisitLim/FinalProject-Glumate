@@ -7,9 +7,11 @@ import {
   createDoctorMessage,
   createPatient,
   createPrescription,
+  deletePendingPatient,
   isDoctorsPatient,
   listDoctorPatients,
   markPatientMessagesRead,
+  updatePendingPatient,
 } from "../model/doctor-patient.js";
 import { getAttachmentKey, listMessages } from "../model/message.js";
 import { getProfile } from "../model/patient.js";
@@ -40,14 +42,34 @@ export const getPatients: RequestHandler = async (_req, res) => {
 };
 
 /** POST /doctor/patients { hn, phone } · กติกาเดียวกับหน้า login ของผู้ป่วย (controller/auth.ts) */
-export const postPatient: RequestHandler = async (req, res) => {
-  const { hn, phone } = (req.body ?? {}) as Record<string, unknown>;
+function parseHnPhone(body: unknown) {
+  const { hn, phone } = (body ?? {}) as Record<string, unknown>;
   if (typeof hn !== "string" || !hn.trim() || hn.trim().length > 50) throw new HttpError(400, "HN ไม่ถูกต้อง");
   if (typeof phone !== "string" || !/^0\d{9}$/.test(phone)) {
     throw new HttpError(400, "เบอร์มือถือต้องเป็น 10 หลัก ขึ้นต้นด้วย 0");
   }
-  const id = await createPatient(res.locals.doctorId, hn.trim(), phone);
+  return { hn: hn.trim(), phone };
+}
+
+export const postPatient: RequestHandler = async (req, res) => {
+  const { hn, phone } = parseHnPhone(req.body);
+  const id = await createPatient(res.locals.doctorId, hn, phone);
   res.status(201).json({ id });
+};
+
+const alreadyRegistered = () => new HttpError(409, "ผู้ป่วยลงทะเบียนแล้ว แก้ไขหรือลบจากหน้านี้ไม่ได้");
+
+/** แก้ HN / เบอร์ที่กรอกผิด ก่อนผู้ป่วยลงทะเบียน */
+export const putPatient: RequestHandler = async (req, res) => {
+  const { hn, phone } = parseHnPhone(req.body);
+  if (!(await updatePendingPatient(res.locals.doctorId, res.locals.patientId, hn, phone))) throw alreadyRegistered();
+  res.status(204).end();
+};
+
+/** ลบผู้ป่วยที่เพิ่มผิด ก่อนผู้ป่วยลงทะเบียน */
+export const deletePatient: RequestHandler = async (_req, res) => {
+  if (!(await deletePendingPatient(res.locals.doctorId, res.locals.patientId))) throw alreadyRegistered();
+  res.status(204).end();
 };
 
 /** ทุกอย่างของผู้ป่วย 1 คนที่หน้า dashboard ใช้ ในคำขอเดียว */

@@ -13,11 +13,13 @@ import {
   attachmentUrl,
   getLinkRequests,
   getPatient,
+  deletePatient,
   getPatients,
   postPatient,
   postPrescription,
   postReply,
   putMessagesRead,
+  putPatient,
   type ApiPatientDetail,
   type ApiPatientSummary,
   type LinkRequest,
@@ -306,6 +308,18 @@ export async function addPatient(hn: string, phone: string) {
   const { id } = await postPatient(hn, phone);
   await patients.refresh();
   return id;
+}
+
+/** Fix the HN or number of a patient added by mistake (only before they register). */
+export async function editPatient(id: string, hn: string, phone: string) {
+  await putPatient(id, hn, phone);
+  await patients.refresh();
+}
+
+/** Remove a patient added by mistake (only before they register). */
+export async function removePatient(id: string) {
+  await deletePatient(id);
+  await patients.refresh();
 }
 
 /** Same form as the patient's "ข้อความใหม่": subject, message, up to 4 JPEG photos (data URLs). */

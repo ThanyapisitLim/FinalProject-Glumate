@@ -69,6 +69,38 @@ export async function createPatient(doctorId: string, hn: string, phone: string)
   }
 }
 
+/**
+ * แก้ HN / เบอร์ของผู้ป่วยที่เพิ่มผิด · ได้เฉพาะก่อนผู้ป่วยลงทะเบียน (หลังจากนั้นผู้ป่วยมีข้อมูลในระบบแล้ว)
+ * คืน false ถ้าผู้ป่วยลงทะเบียนไปแล้ว
+ */
+export async function updatePendingPatient(doctorId: string, patientId: string, hn: string, phone: string) {
+  try {
+    const { rowCount } = await pool.query(
+      "UPDATE patients SET hn = $3, phone = $4 WHERE id = $1 AND doctor_id = $2 AND registered_at IS NULL",
+      [patientId, doctorId, hn, phone],
+    );
+    return rowCount === 1;
+  } catch (err) {
+    if ((err as { code?: string }).code === "23505") throw new HttpError(409, `HN ${hn} มีอยู่ในระบบแล้ว`);
+    throw err;
+  }
+}
+
+/** ลบผู้ป่วยที่เพิ่มผิด · ได้เฉพาะก่อนลงทะเบียน · คืน false ถ้าลงทะเบียนไปแล้ว */
+export async function deletePendingPatient(doctorId: string, patientId: string) {
+  try {
+    const { rowCount } = await pool.query(
+      "DELETE FROM patients WHERE id = $1 AND doctor_id = $2 AND registered_at IS NULL",
+      [patientId, doctorId],
+    );
+    return rowCount === 1;
+  } catch (err) {
+    // มีข้อมูลอื่นอ้างถึงแล้ว (เช่น ข้อความ) · ไม่ลบข้อมูลสุขภาพทิ้งเงียบ ๆ
+    if ((err as { code?: string }).code === "23503") throw new HttpError(409, "ลบไม่ได้ เพราะผู้ป่วยมีข้อมูลในระบบแล้ว");
+    throw err;
+  }
+}
+
 /** แพทย์ตอบแชท · ข้อความกับรูปแนบเข้า DB พร้อมกันหรือไม่เข้าเลย · `photoKeys` อัปโหลดไว้ก่อนแล้ว */
 export function createDoctorMessage(doctorId: string, patientId: string, input: MessageInput, photoKeys: string[]) {
   return transaction(async (client) => {

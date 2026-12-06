@@ -81,6 +81,9 @@ export type LinkRequest = {
 
 export const getPatients = () => call<ApiPatientSummary[]>("GET", "/patients");
 export const postPatient = (hn: string, phone: string) => call<{ id: string }>("POST", "/patients", { hn, phone });
+/** Only before the patient registers (fixing a wrong HN or number). */
+export const putPatient = (id: string, hn: string, phone: string) => call<null>("PUT", `/patients/${id}`, { hn, phone });
+export const deletePatient = (id: string) => call<null>("DELETE", `/patients/${id}`);
 export const getPatient = (id: string) => call<ApiPatientDetail>("GET", `/patients/${id}`);
 /** Fields: subject, body, photo (JPEG, up to 4). */
 export const postReply = (id: string, form: FormData) => call<{ id: string }>("POST", `/patients/${id}/messages`, form);
