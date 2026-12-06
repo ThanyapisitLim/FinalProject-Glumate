@@ -145,6 +145,8 @@ function toDetail(d: ApiPatientDetail): DoctorPatient {
     food: r.food,
     note: r.note,
     photo: null,
+    recordedAt: r.createdAt,
+    editedAt: r.updatedAt,
   }));
   return {
     id: p.id,

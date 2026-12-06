@@ -35,8 +35,10 @@ import { usePrescriptions } from "@/lib/prescriptions";
 import {
   dueTime,
   planStart,
+  recordOpensAt,
   scheduledTestType,
   slotState,
+  tooEarlyToRecord,
   type SlotState,
 } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
@@ -75,6 +77,8 @@ export function HomeView() {
     slots.find((s) => s.state.kind === "due") ??
     slots.find((s) => s.state.kind === "pending") ??
     slots.find((s) => s.state.kind === "open");
+  // Too early for the next one (e.g. after midnight): say when, instead of a button to a slot that isn't open.
+  const nextTooEarly = !!next && !!testType && next.state.kind === "pending" && tooEarlyToRecord(next.meal, testType, now);
 
   // Forgotten entries, newest first: today's latest meal first, then earlier days.
   const missed: { date: string; meal: Meal; testType: TestType }[] = [];
@@ -187,6 +191,15 @@ export function HomeView() {
           {!testType ? (
             <p className="mt-4 rounded-[14px] bg-tint-1 px-4 py-5 text-center text-[16px] text-body">
               {start ? t("เริ่มตรวจวันที่ {date}", { date: formatShortDate(fromIsoDate(start)) }) : t("ยังไม่มีแผนการตรวจ")}
+            </p>
+          ) : next && nextTooEarly ? (
+            <p className="mt-4 rounded-[14px] bg-tint-1 px-4 py-3.5 text-center text-[16px] text-body md:mt-5">
+              <span className="font-bold text-ink">
+                {t("ตรวจครั้งถัดไป มื้อ{meal} {time} น.", { meal: MEAL_LABEL[next.meal], time: dueTime(next.meal, testType) })}
+              </span>
+              <span className="block text-[14px] text-muted">
+                {t("บันทึกได้ตั้งแต่ {from} น.", { from: recordOpensAt(next.meal, testType) })}
+              </span>
             </p>
           ) : next ? (
             <Link

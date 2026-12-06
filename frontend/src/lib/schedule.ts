@@ -70,3 +70,26 @@ export function slotState(
   if (now.getTime() >= due) return { kind: "due", time: dueTime(meal, testType) };
   return { kind: "pending", time: dueTime(meal, testType) };
 }
+
+/**
+ * Today's slot can be recorded from this long before its usual test time (people often eat earlier than the
+ * usual meal time). Also how close to the test time "now" is a sensible default for the measured time.
+ */
+export const RECORD_WINDOW_MIN = 180;
+
+export const toMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
+
+export const fromMinutes = (min: number) =>
+  `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** "HH:mm" from which today's slot can be recorded. */
+export const recordOpensAt = (meal: Meal, testType: TestType) =>
+  fromMinutes(Math.max(0, toMinutes(dueTime(meal, testType)) - RECORD_WINDOW_MIN));
+
+/** True when it's still too early today to record this slot. */
+export function tooEarlyToRecord(meal: Meal, testType: TestType, now: Date) {
+  return now.getHours() * 60 + now.getMinutes() < toMinutes(recordOpensAt(meal, testType));
+}

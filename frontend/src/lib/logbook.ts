@@ -29,7 +29,21 @@ export type Reading = {
   /** image src */
   photo: string | null;
   note: string;
+  /** ISO timestamp the patient pressed save (first time), and last edited. `time` above is the test time. */
+  recordedAt: string;
+  editedAt: string;
 };
+
+/** Saved this long after the test time counts as written in later (กรอกย้อนหลัง). */
+export const LATE_ENTRY_MIN = 180;
+
+/** Minutes between the test time and when it was first saved; null when saved on time. */
+export function lateEntryMinutes(r: Pick<Reading, "date" | "time" | "recordedAt">) {
+  const [y, mo, d] = r.date.split("-").map(Number);
+  const [h, m] = r.time.split(":").map(Number);
+  const late = Math.round((new Date(r.recordedAt).getTime() - new Date(y, mo - 1, d, h, m).getTime()) / 60_000);
+  return late >= LATE_ENTRY_MIN ? late : null;
+}
 
 /** `rotation` repeats daily from `effectiveFrom` until the next plan starts. */
 export type TestPlan = { effectiveFrom: string; rotation: TestType[] };
@@ -43,9 +57,11 @@ export type Logbook = {
   registeredAt: string | null;
 };
 
-const fromApi = ({ photoId, ...r }: ApiReading): Reading => ({
+const fromApi = ({ photoId, createdAt, updatedAt, ...r }: ApiReading): Reading => ({
   ...r,
   photo: photoId ? `/api/readings/${r.id}/photo?v=${photoId}` : null,
+  recordedAt: createdAt,
+  editedAt: updatedAt,
 });
 
 let logbook: Logbook | undefined;
@@ -121,7 +137,7 @@ export class PhotoError extends Error {}
  * Adds a reading, replacing any existing one for the same day + meal + test type.
  * The value is saved first: a failed photo throws PhotoError but never loses the value.
  */
-export async function saveReading(input: Omit<Reading, "id">): Promise<Reading> {
+export async function saveReading(input: Omit<Reading, "id" | "recordedAt" | "editedAt">): Promise<Reading> {
   const { photo, ...fields } = input;
   let saved = fromApi(await putReading(fields));
   replace(saved);

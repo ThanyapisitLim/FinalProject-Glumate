@@ -20,6 +20,7 @@ import {
   formatFullDate,
   formatMonthShort,
   formatShortDate,
+  formatTime,
   fromIsoDate,
   hhmmNow,
   isIsoDate,
@@ -37,7 +38,7 @@ import {
 } from "@/lib/glucose";
 import { fileToThumbnail } from "@/lib/image";
 import { PhotoError, findReading, removeReading, saveReading, useLogbook, type Logbook } from "@/lib/logbook";
-import { dueTime, scheduledTestType } from "@/lib/schedule";
+import { dueTime, recordOpensAt, scheduledTestType, toMinutes, tooEarlyToRecord } from "@/lib/schedule";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { t } from "@/lib/i18n";
 
@@ -49,6 +50,10 @@ const TEST_SHORT: Record<TestType, string> = {
 };
 const MIN_VALUE = 20;
 const MAX_VALUE = 600;
+/** A clock a few minutes fast on the phone shouldn't block a value just measured. */
+const CLOCK_SLACK_MIN = 5;
+
+
 
 type Fields = {
   time: string;
@@ -59,13 +64,12 @@ type Fields = {
   note: string;
 };
 
-function fieldsFor(
-  book: Logbook,
-  date: string,
-  meal: Meal,
-  testType: TestType,
-  isToday: boolean,
-): Fields {
+/**
+ * An empty slot starts with no time: the patient enters when they actually tested (or taps "now"), so a
+ * scheduled time is never saved as if it were measured. When they pressed save is recorded on its own
+ * (Reading.recordedAt), so the doctor can tell late entries.
+ */
+function fieldsFor(book: Logbook, date: string, meal: Meal, testType: TestType): Fields {
   const r = findReading(book, date, meal, testType);
   if (r) {
     return {
@@ -77,13 +81,16 @@ function fieldsFor(
     };
   }
   return {
-    time: isToday ? hhmmNow() : dueTime(meal, testType),
+    time: "",
     value: "",
     food: "",
     photo: null,
     note: "",
   };
 }
+
+/** "6 ธ.ค. 00:29" */
+const savedText = (iso: string) => `${formatShortDate(new Date(iso))} ${formatTime(new Date(iso))}`;
 
 export function RecordForm() {
   use(browser("Readings are loaded in the browser and kept in memory."));
@@ -117,7 +124,7 @@ function RecordFormBody() {
       : (scheduledTestType(date, book) ?? "pre"),
   );
   const [fields, setFields] = useState(() =>
-    fieldsFor(book, date, meal, testType, isToday),
+    fieldsFor(book, date, meal, testType),
   );
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -127,7 +134,14 @@ function RecordFormBody() {
   const existing = findReading(book, date, meal, testType);
   const threshold = book.thresholds[testType];
   const value = Number(fields.value);
+  // Today: a slot can't be recorded long before its test time, and the time can't be in the future.
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const tooEarly = isToday && !existing && tooEarlyToRecord(meal, testType, now);
+  const timeInFuture =
+    isToday && /^\d{2}:\d{2}$/.test(fields.time) && toMinutes(fields.time) > nowMinutes + CLOCK_SLACK_MIN;
   const valid =
+    !tooEarly &&
+    !timeInFuture &&
     fields.value !== "" &&
     value >= MIN_VALUE &&
     value <= MAX_VALUE &&
@@ -142,7 +156,7 @@ function RecordFormBody() {
   function selectSlot(nextMeal: Meal, nextType: TestType) {
     setMeal(nextMeal);
     setTestType(nextType);
-    setFields(fieldsFor(book, date, nextMeal, nextType, isToday));
+    setFields(fieldsFor(book, date, nextMeal, nextType));
     setError("");
   }
 
@@ -205,7 +219,7 @@ function RecordFormBody() {
     try {
       await removeReading(existing.id);
       // This screen stays mounted: show an empty slot next time.
-      setFields(fieldsFor({ ...book, readings: [] }, date, meal, testType, isToday));
+      setFields(fieldsFor({ ...book, readings: [] }, date, meal, testType));
       flash("deleted");
       close();
     } catch (err) {
@@ -282,6 +296,19 @@ function RecordFormBody() {
             />
           </div>
 
+          {tooEarly ? (
+            <p role="status" className="rounded-[14px] bg-tint-1 px-4 py-3 text-[15px] leading-relaxed text-body">
+              <strong className="font-bold text-ink">
+                {t("ยังไม่ถึงเวลาตรวจมื้อ{meal}", { meal: MEAL_LABEL[meal] })} · {TEST_TYPE_LABEL[testType]}
+              </strong>
+              <br />
+              {t("ปกติตรวจเวลา {due} น. บันทึกได้ตั้งแต่ {from} น.", {
+                due: dueTime(meal, testType),
+                from: recordOpensAt(meal, testType),
+              })}
+            </p>
+          ) : null}
+
           <div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-4">
               <div>
@@ -292,11 +319,38 @@ function RecordFormBody() {
                   required
                   value={fields.time}
                   onChange={(e) => set("time", e.target.value)}
+                  aria-invalid={timeInFuture || undefined}
+                  aria-describedby={timeInFuture ? "time-error" : undefined}
                   className={cx(
                     inputClass,
                     "h-14 px-2 text-center text-[17px] md:text-[18px]",
+                    timeInFuture && "border-missed focus:border-missed",
                   )}
                 />
+                {timeInFuture ? (
+                  <p id="time-error" className="mt-1.5 text-[13px] font-semibold text-missed">
+                    {t("เวลาเลยตอนนี้ไปแล้ว")}
+                  </p>
+                ) : !fields.time ? (
+                  isToday ? (
+                    <button
+                      type="button"
+                      onClick={() => set("time", hhmmNow())}
+                      className="mt-1.5 rounded-full bg-tint-1 px-3 py-1.5 text-[14px] font-semibold text-accent transition hover:bg-tint-3 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-accent/30"
+                    >
+                      {t("ตอนนี้ {time}", { time: hhmmNow() })}
+                    </button>
+                  ) : (
+                    <p className="mt-1.5 text-[13px] text-muted">{t("ใส่เวลาที่เจาะเลือดจริง")}</p>
+                  )
+                ) : existing ? (
+                  <p className="mt-1.5 text-[13px] text-muted">
+                    {t("บันทึกเมื่อ {when}", { when: savedText(existing.recordedAt) })}
+                    {existing.editedAt.slice(0, 16) !== existing.recordedAt.slice(0, 16)
+                      ? ` · ${t("แก้ไข {when}", { when: savedText(existing.editedAt) })}`
+                      : ""}
+                  </p>
+                ) : null}
               </div>
               <div>
                 <Label htmlFor="value">{t("ค่าน้ำตาล")}</Label>

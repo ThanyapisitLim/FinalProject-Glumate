@@ -99,6 +99,9 @@ export type ApiReading = {
   note: string;
   /** changes whenever the photo does; null = no photo */
   photoId: string | null;
+  /** ISO timestamps: when the patient first saved it, and last changed it */
+  createdAt: string;
+  updatedAt: string;
 };
 
 export const getLogbook = () =>
@@ -108,7 +111,7 @@ export const getLogbook = () =>
     thresholds: Record<TestType, Threshold>;
     readings: ApiReading[];
   }>("GET", "/logbook");
-export const putReading = (input: Omit<ApiReading, "id" | "photoId">) =>
+export const putReading = (input: Omit<ApiReading, "id" | "photoId" | "createdAt" | "updatedAt">) =>
   request<ApiReading>("PUT", "/readings", input);
 export const deleteReading = (id: string) => request<null>("DELETE", `/readings/${id}`);
 export const putReadingPhoto = async (id: string, dataUrl: string) =>

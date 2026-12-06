@@ -14,10 +14,12 @@ export type ReadingInput = {
 };
 
 // food_photo_url เก็บ key ใน bucket · ส่งให้ browser แค่ชื่อไฟล์ (uuid) ไว้รู้ว่ารูปเปลี่ยน
+// measured_time = เวลาที่ตรวจ (ตามตาราง หรือที่ผู้ป่วยแก้) · created_at = เวลาที่กดบันทึกจริงครั้งแรก
+// updated_at = แก้ครั้งล่าสุด · แพทย์ใช้ดูว่าค่าไหนกรอกย้อนหลัง
 const COLUMNS = `
   id, reading_date AS date, meal, test_type AS "testType", to_char(measured_time, 'HH24:MI') AS time,
   value_mg_dl AS value, COALESCE(food_text, '') AS food, COALESCE(note, '') AS note,
-  substring(food_photo_url FROM '([^/]+)\\.jpg$') AS "photoId", created_at AS "createdAt"`;
+  substring(food_photo_url FROM '([^/]+)\\.jpg$') AS "photoId", created_at AS "createdAt", updated_at AS "updatedAt"`;
 
 export async function listReadings(patientId: string) {
   const { rows } = await pool.query(
