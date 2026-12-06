@@ -170,7 +170,17 @@ export function deliverOtp(to: { lineUserId: string | null }, hn: string, ref: s
   // OTP_CHANNEL=log เปิดได้เฉพาะนอก production อยู่แล้ว (configuredChannel)
   devLogCode("login", hn, ref, code, otpChannel === "log");
   if (otpChannel === "line" && to.lineUserId) {
-    const text = `รหัส OTP Glumate: ${code}\nRef: ${ref} · ใช้ได้ 5 นาที\nห้ามบอกรหัสนี้กับผู้อื่น รวมถึงเจ้าหน้าที่`;
+    const text = [
+      "Glumate Verification ♡",
+      "",
+      `รหัส OTP: ${code}`,
+      `Reference: ${ref}`,
+      "",
+      "รหัสนี้สามารถใช้งานได้ภายใน 5 นาที",
+      "กรุณาอย่าเปิดเผยรหัส OTP นี้ให้ผู้อื่นทราบ",
+      "",
+      "Glumate ขอขอบคุณที่ไว้วางใจใช้บริการค่ะ",
+    ].join("\n");
     pushText(to.lineUserId, text).catch((err: Error) => console.error("OTP push to LINE failed:", err.message));
   }
 }
