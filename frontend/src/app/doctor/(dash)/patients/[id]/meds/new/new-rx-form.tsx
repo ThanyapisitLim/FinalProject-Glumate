@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { ChevronLeftIcon } from "@/components/icons";
+import { useRef, useState } from "react";
+import { ChevronLeftIcon, CloseIcon } from "@/components/icons";
+import { RxChangeList } from "@/components/doctor/rx-changes";
 import { PatientNotFound, usePatientParam } from "@/components/doctor/patient-sidebar";
 import { Card, PageTitle, dashInput, primaryBtn, secondaryBtn } from "@/components/doctor/ui";
 import { errorMessage } from "@/lib/api";
@@ -11,6 +12,7 @@ import { addPrescription, type DoctorPatient, type RxItem } from "@/lib/doctor/d
 import { INJECT_SITES, INJECT_TIMES, INSULINS } from "@/lib/doctor/insulin";
 import { useSignedInDoctor } from "@/lib/doctor/session";
 import { addDays, cx, formatDateYear, fromIsoDate, toIsoDate } from "@/lib/format";
+import { prescriptionChanges } from "@/lib/prescription-changes";
 
 type Row = {
   key: string;
@@ -18,11 +20,31 @@ type Row = {
   kind: string;
   /** null = added in this prescription */
   oldDose: number | null;
+  oldTime: string | null;
   dose: string;
   injectTime: string;
   injectSite: string;
   stopped: boolean;
 };
+
+const MAX_DOSE = 200;
+
+/** Why this row's dose can't be sent, or null. Same rule as the backend (> 0, ≤ 200, one decimal). */
+function doseError(r: Row) {
+  if (r.stopped) return null;
+  if (r.dose === "") return "กรอกขนาดยา";
+  if (!/^\d{1,3}(\.\d)?$/.test(r.dose)) return "ใช้ตัวเลข ทศนิยมได้ 1 ตำแหน่ง เช่น 2.5";
+  const n = Number(r.dose);
+  if (n <= 0) return "ขนาดยาต้องมากกว่า 0";
+  if (n > MAX_DOSE) return `ไม่เกิน ${MAX_DOSE} ยูนิต`;
+  return null;
+}
+
+/** Digits and one decimal place only ("2.5" stays 2.5, never 25). */
+function cleanDose(v: string) {
+  const [whole, ...rest] = v.replace(/[^\d.]/g, "").split(".");
+  return rest.length ? `${whole.slice(0, 3)}.${rest.join("").slice(0, 1)}` : whole.slice(0, 3);
+}
 
 export function NewRxForm({ params }: { params: Promise<{ id: string }> }) {
   const p = usePatientParam(params);
@@ -40,6 +62,7 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
       insulin: i.insulin,
       kind: i.kind,
       oldDose: i.doseUnits,
+      oldTime: i.injectTime,
       dose: String(i.doseUnits),
       injectTime: i.injectTime,
       injectSite: i.injectSite,
@@ -51,6 +74,10 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  /** After the first "send": show every row's dose error, not only the ones typed in. */
+  const [tried, setTried] = useState(false);
+  const confirmDialog = useRef<HTMLDialogElement>(null);
+  const [confirmError, setConfirmError] = useState("");
 
   const patch = (key: string, change: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...change } : r)));
@@ -63,30 +90,43 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
     injectTime: r.injectTime,
     injectSite: r.injectSite,
   }));
+  const previous = p.prescriptions[0]?.items;
   const changed =
-    rows.some((r) => r.stopped || r.oldDose === null || Number(r.dose) !== r.oldDose) || note.trim() !== "";
+    rows.some((r) => r.stopped || r.oldDose === null || Number(r.dose) !== r.oldDose || r.injectTime !== r.oldTime) ||
+    note.trim() !== "";
 
-  const submit = async (e: React.FormEvent) => {
+  /** Checks the form, then asks the doctor to confirm what the patient will get. */
+  const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+    setTried(true);
     if (!active.length) {
       setError("คำสั่งยาต้องมีอินซูลินอย่างน้อย 1 รายการ ถ้าหยุดยาทั้งหมด ให้แจ้งผู้ป่วยทางแชท");
       return;
     }
-    if (active.some((r) => !(Number(r.dose) > 0) || Number(r.dose) > 200)) {
-      setError("กรอกขนาดยาเป็นตัวเลข 1–200 ยูนิต");
+    const bad = active.filter((r) => doseError(r));
+    if (bad.length) {
+      setError(`ขนาดยาไม่ถูกต้อง: ${bad.map((r) => r.insulin).join(", ")}`);
+      document.getElementById(`${bad[0].key}-dose`)?.focus();
       return;
     }
     if (!changed) {
       setError("ยังไม่ได้ปรับอะไรจากคำสั่งยาเดิม");
       return;
     }
-    setSaving(true);
     setError("");
+    setConfirmError("");
+    confirmDialog.current?.showModal();
+  };
+
+  const send = async () => {
+    if (saving) return;
+    setSaving(true);
+    setConfirmError("");
     try {
       await addPrescription(p.id, { effectiveFrom, items, note: note.trim() });
     } catch (err) {
-      setError(errorMessage(err));
+      setConfirmError(errorMessage(err));
       setSaving(false);
       return;
     }
@@ -103,7 +143,7 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
         title="สั่งยาใหม่"
         subtitle="คำสั่งยา 1 ครั้ง = การ์ด 1 ใบในหน้ายาของผู้ป่วย · เมื่อส่งแล้วจะต่อท้ายบนสุดของประวัติยา"
       />
-      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <Card className="p-5 md:p-7">
           <form onSubmit={submit} noValidate>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -121,7 +161,11 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
                 <RowEditor
                   key={r.key}
                   row={r}
-                  onChange={(c) => patch(r.key, c)}
+                  showError={tried || r.dose !== ""}
+                  onChange={(c) => {
+                    patch(r.key, c);
+                    setError("");
+                  }}
                   onRemove={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
                 />
               ))}
@@ -158,6 +202,7 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
                         insulin: found.insulin,
                         kind: found.kind,
                         oldDose: null,
+                        oldTime: null,
                         dose: "",
                         injectTime: INJECT_TIMES[0],
                         injectSite: INJECT_SITES[0],
@@ -206,13 +251,13 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
                 ยกเลิก
               </Link>
               <button type="submit" disabled={saving} className={cx(primaryBtn, "h-14 px-8 text-[17px]")}>
-                {saving ? "กำลังส่ง…" : "ส่งคำสั่งยาให้ผู้ป่วย"}
+                ตรวจแล้วส่งคำสั่งยา
               </button>
             </div>
           </form>
         </Card>
 
-        <aside className="max-w-[420px] 2xl:sticky 2xl:top-[100px] 2xl:self-start">
+        <aside className="max-w-[420px] xl:sticky xl:top-[100px] xl:self-start">
           <p className="mb-3 text-[16px] font-bold text-body">ตัวอย่างที่ผู้ป่วยจะเห็นในแอป</p>
           <div className="rounded-[24px] border-[1.5px] border-divider bg-tint-1/60 p-4">
             <div className="rounded-[20px] bg-surface p-5 shadow-card">
@@ -229,7 +274,7 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
                         <p className="text-[14px] text-muted">{i.injectTime}</p>
                       </div>
                       <p className="text-accent">
-                        <span className="text-[24px] font-bold">{i.doseUnits > 0 ? i.doseUnits : "–"}</span>{" "}
+                        <span className="text-[24px] font-bold">{i.doseUnits > 0 && i.doseUnits <= MAX_DOSE ? i.doseUnits : "–"}</span>{" "}
                         <span className="text-[13px] font-bold">ยูนิต</span>
                       </p>
                     </div>
@@ -247,31 +292,99 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
           </div>
         </aside>
       </div>
+
+      <dialog
+        ref={confirmDialog}
+        aria-labelledby="confirm-rx-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !saving) confirmDialog.current?.close();
+        }}
+        onCancel={(e) => {
+          if (saving) e.preventDefault();
+        }}
+        className="m-auto w-[calc(100%-32px)] max-w-[560px] rounded-[24px] bg-surface p-0 text-ink shadow-[0_24px_64px_rgba(60,20,40,0.25)] backdrop:bg-[#2A1F2D]/40"
+      >
+        <div className="p-6 md:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="confirm-rx-title" className="text-[24px] font-bold">
+                ตรวจคำสั่งยาก่อนส่ง
+              </h2>
+              <p className="mt-1 text-[15px] text-muted">
+                {p.hn} · เริ่ม {effectiveFrom ? formatDateYear(fromIsoDate(effectiveFrom)) : "–"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => confirmDialog.current?.close()}
+              disabled={saving}
+              aria-label="ปิด"
+              className="-mt-1 -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-tint-1 hover:text-ink disabled:opacity-50"
+            >
+              <CloseIcon size={22} />
+            </button>
+          </div>
+
+          <div className="mt-5 rounded-[18px] border-[1.5px] border-divider px-4">
+            <RxChangeList changes={prescriptionChanges(items, previous)} />
+          </div>
+          {note.trim() ? (
+            <p className="mt-4 rounded-[14px] bg-notice-bg px-4 py-3 text-[15px] text-notice">
+              <b>หมายเหตุถึงผู้ป่วย:</b> {note.trim()}
+            </p>
+          ) : null}
+
+          <p className="mt-4 text-[15px] leading-relaxed text-body">
+            ผู้ป่วยจะเห็นคำสั่งนี้ในแอปทันทีหลังกดส่ง และแก้ไขหรือลบไม่ได้ ถ้าผิดต้องสั่งยาใหม่อีกครั้ง
+          </p>
+
+          <p role="alert" className={confirmError ? "mt-4 text-[15px] font-bold text-missed" : "sr-only"}>
+            {confirmError}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button type="button" onClick={() => confirmDialog.current?.close()} disabled={saving} className={secondaryBtn}>
+              กลับไปแก้
+            </button>
+            <button type="button" onClick={send} disabled={saving} className={cx(primaryBtn, "px-7")}>
+              {saving ? "กำลังส่ง…" : "ยืนยัน ส่งให้ผู้ป่วย"}
+            </button>
+          </div>
+        </div>
+      </dialog>
     </>
   );
 }
 
 function RowEditor({
   row: r,
+  showError,
   onChange,
   onRemove,
 }: {
   row: Row;
+  showError: boolean;
   onChange: (c: Partial<Row>) => void;
   onRemove: () => void;
 }) {
   const dose = Number(r.dose);
+  const err = showError ? doseError(r) : null;
   const status = r.stopped
     ? { text: "หยุดยา", cls: "bg-missed-bg text-missed" }
     : r.oldDose === null
       ? { text: "เพิ่มใหม่", cls: "bg-low-bg text-low" }
-      : dose > 0 && dose !== r.oldDose
+      : !doseError(r) && dose !== r.oldDose
         ? { text: `ปรับ ${r.oldDose} → ${dose}`, cls: "bg-high-bg text-high" }
         : { text: "คงเดิม", cls: "bg-tint-2 text-on-primary" };
   const id = r.key;
 
   return (
-    <fieldset className={cx("rounded-[18px] border-[1.5px] border-divider p-5", r.stopped && "bg-tint-1/50")}>
+    <fieldset
+      className={cx(
+        "@container rounded-[18px] border-[1.5px] p-5",
+        err ? "border-missed" : "border-divider",
+        r.stopped && "bg-tint-1/50",
+      )}
+    >
       <legend className="sr-only">{r.insulin}</legend>
       <div className="flex flex-wrap items-center gap-3">
         <p className={cx("text-[19px] font-bold", r.stopped ? "text-muted line-through" : "text-ink")}>{r.insulin}</p>
@@ -286,7 +399,7 @@ function RowEditor({
         </button>
       </div>
       {!r.stopped ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-4 grid gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
           <div>
             <p className="mb-2 text-[15px] font-bold text-ink">ขนาดยาเดิม</p>
             <p className="flex h-12 items-center rounded-xl bg-tint-1 px-4 text-[17px] font-bold text-muted">
@@ -297,11 +410,19 @@ function RowEditor({
             <span className="mb-2 block text-[15px] font-bold text-ink">ขนาดยาใหม่ (ยูนิต)</span>
             <input
               id={`${id}-dose`}
-              inputMode="numeric"
+              inputMode="decimal"
+              autoComplete="off"
               value={r.dose}
-              onChange={(e) => onChange({ dose: e.target.value.replace(/\D/g, "").slice(0, 3) })}
-              className={cx(dashInput, "text-[17px] font-bold")}
+              onChange={(e) => onChange({ dose: cleanDose(e.target.value) })}
+              aria-invalid={err ? true : undefined}
+              aria-describedby={err ? `${id}-dose-error` : undefined}
+              className={cx(dashInput, "text-[17px] font-bold", err && "border-missed focus:border-missed")}
             />
+            {err ? (
+              <span id={`${id}-dose-error`} className="mt-1.5 block text-[14px] font-bold text-missed">
+                {err}
+              </span>
+            ) : null}
           </label>
           <label htmlFor={`${id}-time`}>
             <span className="mb-2 block text-[15px] font-bold text-ink">เวลาฉีด</span>
