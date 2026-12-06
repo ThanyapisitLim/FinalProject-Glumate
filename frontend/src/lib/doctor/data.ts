@@ -7,6 +7,7 @@
 import { use, useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, type ApiMessage } from "../api";
 import type { TestType, Threshold } from "../glucose";
+import { dataUrlToBlob } from "../image";
 import type { Logbook, Reading } from "../logbook";
 import type { DiabetesType } from "../patient";
 import {
@@ -331,7 +332,7 @@ export async function sendDoctorMessage(
   form.append("subject", reply.subject);
   form.append("body", reply.body);
   for (const [i, dataUrl] of reply.photos.entries()) {
-    form.append("photo", await (await fetch(dataUrl)).blob(), `photo-${i + 1}.jpg`);
+    form.append("photo", dataUrlToBlob(dataUrl), `photo-${i + 1}.jpg`);
   }
   await postReply(patientId, form);
   await Promise.all([detail(patientId).refresh(), patients.refresh()]);

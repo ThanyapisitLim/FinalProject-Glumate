@@ -5,6 +5,7 @@
  */
 import { use, useEffect, useSyncExternalStore } from "react";
 import { getMessages, markMessagesRead, sendMessage, type ApiMessage } from "./api";
+import { dataUrlToBlob } from "./image";
 
 export type ChatMessage =
   | {
@@ -174,7 +175,7 @@ export async function sendChatMessage(input: { subject: string; body: string; ph
   form.append("subject", input.subject);
   form.append("body", input.body);
   for (const [i, dataUrl] of input.photos.entries()) {
-    form.append("photo", await (await fetch(dataUrl)).blob(), `photo-${i + 1}.jpg`);
+    form.append("photo", dataUrlToBlob(dataUrl), `photo-${i + 1}.jpg`);
   }
   const saved = fromApi(await sendMessage(form));
   if (chat && saved) set(chat.doctor, [...chat.messages, saved]);

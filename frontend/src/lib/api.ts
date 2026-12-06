@@ -3,6 +3,7 @@
  * session cookie is same-origin and never readable from JavaScript.
  */
 import { YEAR_OFFSET, addDays, daysBetween, fromIsoDate, toIsoDate } from "./format";
+import { dataUrlToBlob } from "./image";
 import type { Meal, TestType, Threshold } from "./glucose";
 import type { PrescriptionItem } from "./prescriptions";
 import type { Comorbidity, DiabetesType, Patient, TreatmentPlan } from "./patient";
@@ -115,7 +116,7 @@ export const putReading = (input: Omit<ApiReading, "id" | "photoId" | "createdAt
   request<ApiReading>("PUT", "/readings", input);
 export const deleteReading = (id: string) => request<null>("DELETE", `/readings/${id}`);
 export const putReadingPhoto = async (id: string, dataUrl: string) =>
-  request<ApiReading>("PUT", `/readings/${id}/photo`, await (await fetch(dataUrl)).blob());
+  request<ApiReading>("PUT", `/readings/${id}/photo`, dataUrlToBlob(dataUrl));
 export const deleteReadingPhoto = (id: string) =>
   request<ApiReading>("DELETE", `/readings/${id}/photo`);
 

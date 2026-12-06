@@ -9,3 +9,15 @@ export async function fileToThumbnail(file: File, maxSide = 720, quality = 0.78)
   bitmap.close();
   return canvas.toDataURL("image/jpeg", quality);
 }
+
+/**
+ * "data:image/jpeg;base64,..." → Blob, without fetch(): the page's CSP (connect-src 'self') refuses
+ * fetching data: URLs, and nothing outside our own origin should be reachable from the page.
+ */
+export function dataUrlToBlob(dataUrl: string): Blob {
+  const [head, body = ""] = dataUrl.split(",");
+  const type = /^data:([^;,]+)/.exec(head)?.[1] ?? "application/octet-stream";
+  const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+  return new Blob([bytes], { type });
+}
+
