@@ -179,7 +179,7 @@ export function deliverOtp(to: { lineUserId: string | null }, hn: string, ref: s
       "รหัสนี้สามารถใช้งานได้ภายใน 5 นาที",
       "กรุณาอย่าเปิดเผยรหัส OTP นี้ให้ผู้อื่นทราบ",
       "",
-      "Glumate ขอขอบคุณที่ไว้วางใจใช้บริการค่ะ",
+      "Glumate ขอบคุณที่ไว้วางใจใช้บริการค่ะ",
     ].join("\n");
     pushText(to.lineUserId, text).catch((err: Error) => console.error("OTP push to LINE failed:", err.message));
   }
