@@ -332,7 +332,6 @@ export const EN: Record<string, string> = {
   "รหัส OTP ไม่ถูกต้อง": "OTP code is not valid",
   "รหัสไม่ถูกต้องหรือหมดอายุ ถ้าไม่ได้รับรหัส ให้ตรวจ HN และเบอร์โทรอีกครั้ง":
     "The code is wrong or has expired. If you didn't get one, check your HN and phone number",
-  "เพิ่งขอรหัสไป กรุณารอ 1 นาทีแล้วลองใหม่": "You just asked for a code. Wait 1 minute and try again",
   "ขอรหัสบ่อยเกินไป กรุณาลองใหม่ใน 1 ชั่วโมง": "Too many code requests. Try again in 1 hour",
   "ยังไม่เปิดให้ส่งรหัส OTP กรุณาติดต่อคลินิก": "OTP codes are not available yet. Please contact the clinic",
   กรุณายินยอมให้ทีมแพทย์ดูข้อมูลก่อนบันทึก: "Please agree to share your data with your care team first",

@@ -10,11 +10,8 @@ import { FormError, primaryButtonClass } from "@/components/ui";
 import { errorMessage, requestOtp, verifyOtp } from "@/lib/api";
 import { cx, maskPhone } from "@/lib/format";
 import { clearPendingLogin, setPendingLogin } from "@/lib/storage";
-import { useNow } from "@/lib/use-now";
 import { usePendingLogin } from "@/lib/use-storage";
 import { t } from "@/lib/i18n";
-
-const RESEND_AFTER_SECONDS = 60;
 
 export function OtpForm() {
   use(browser("The pending login is kept in sessionStorage."));
@@ -26,18 +23,11 @@ export function OtpForm() {
   const [error, setError] = useState("");
   // The code boxes shake once on a wrong code.
   const [shaking, setShaking] = useState(false);
-  const now = useNow(1000);
 
   if (!pending) {
     if (submitting) return null; // verified; the browser is loading the next page
     redirect("/login");
   }
-
-  // `now` ticks on whole seconds, so clamp to avoid showing 1:01 right after sending.
-  const secondsLeft = Math.min(
-    RESEND_AFTER_SECONDS,
-    Math.max(0, Math.ceil((pending.sentAt + RESEND_AFTER_SECONDS * 1000 - now) / 1000)),
-  );
 
   async function resend() {
     if (!pending || submitting) return;
@@ -106,23 +96,15 @@ export function OtpForm() {
       </div>
       <p className="mt-3 text-[14px] text-muted">Ref: {pending.ref}</p>
 
-      <div className="mt-8 flex h-[52px] items-center justify-between rounded-2xl bg-tint-1/60 px-4 text-[15px]">
-        {secondsLeft > 0 ? (
-          <>
-            <span className="text-muted">{t("ส่งรหัสใหม่")}</span>
-            <span className="text-muted tabular-nums" aria-live="polite">
-              {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
-            </span>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={resend}
-            className="-mx-4 h-full flex-1 rounded-2xl px-4 text-left font-semibold text-accent hover:text-accent-hover"
-          >
-            {t("ส่งรหัสใหม่")}
-          </button>
-        )}
+      <div className="mt-8 flex h-[52px] items-center rounded-2xl bg-tint-1/60 px-4 text-[15px]">
+        <button
+          type="button"
+          onClick={resend}
+          disabled={submitting}
+          className="-mx-4 h-full flex-1 rounded-2xl px-4 text-left font-semibold text-accent hover:text-accent-hover disabled:opacity-50"
+        >
+          {t("ส่งรหัสใหม่")}
+        </button>
       </div>
 
       {pending.channel === "line" ? (

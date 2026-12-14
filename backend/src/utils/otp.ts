@@ -16,7 +16,6 @@ import { lineMessagingEnabled, pushText } from "./line.js";
 const TTL_MS = 5 * 60 * 1000;
 /** ผูก LINE: ให้เวลาแพทย์เปิด dashboard แล้วบอกรหัส */
 const LINK_TTL_MS = 10 * 60 * 1000;
-const RESEND_MS = 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_REQUESTS_PER_WINDOW = 5;
@@ -43,16 +42,13 @@ export async function checkRequestLimit(account: string) {
   await transaction(async (c) => {
     // กันสองคำขอพร้อมกันนับผ่านทั้งคู่ (คนละ backend ก็ล็อกร่วมกัน)
     await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [hash]);
-    const { rows } = await c.query<{ count: number; last_ms: number | null }>(
-      `SELECT count(*)::int AS count, (extract(epoch FROM now() - max(requested_at)) * 1000)::float AS last_ms
+    const { rows } = await c.query<{ count: number }>(
+      `SELECT count(*)::int AS count
          FROM otp_requests
         WHERE account_hash = $1 AND requested_at > now() - $2 * interval '1 millisecond'`,
       [hash, WINDOW_MS],
     );
-    const { count, last_ms } = rows[0];
-    if (last_ms !== null && last_ms < RESEND_MS) {
-      throw new HttpError(429, "เพิ่งขอรหัสไป กรุณารอ 1 นาทีแล้วลองใหม่");
-    }
+    const { count } = rows[0];
     if (count >= MAX_REQUESTS_PER_WINDOW) {
       throw new HttpError(429, "ขอรหัสบ่อยเกินไป กรุณาลองใหม่ใน 1 ชั่วโมง");
     }
