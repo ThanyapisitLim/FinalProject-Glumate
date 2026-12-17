@@ -93,7 +93,7 @@ function NotificationsPopup({ items, onClosed }: { items: NotifItem[]; onClosed:
   );
 }
 
-export function NotificationRow({ n }: { n: NotifItem }) {
+function NotificationRow({ n }: { n: NotifItem }) {
   return (
     <Link
       href={n.href}

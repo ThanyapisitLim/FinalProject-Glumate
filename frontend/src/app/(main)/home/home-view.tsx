@@ -8,7 +8,6 @@ import {
   ChatIcon,
   PlusIcon,
   SyringeIcon,
-  UserIcon,
 } from "@/components/icons";
 import { CONTENT_WIDTH, primaryButtonClass } from "@/components/ui";
 import { useJustSaved } from "@/lib/flash";
@@ -45,7 +44,7 @@ import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { useMedsSeen } from "@/lib/use-storage";
 import { t } from "@/lib/i18n";
-import { NotificationBell, NotificationRow, type NotifItem } from "./notifications";
+import { NotificationBell, type NotifItem } from "./notifications";
 
 /** How far back to look for forgotten entries, and how many to list. */
 const MISSED_LOOKBACK_DAYS = 7;
@@ -148,24 +147,14 @@ export function HomeView() {
           <h1 className="min-w-0 truncate text-[24px] font-bold text-on-primary md:text-[30px]">
             {patient.firstName ? t("สวัสดี คุณ{name}", { name: patient.firstName }) : t("สวัสดีค่ะ")}
           </h1>
-          <div className="flex shrink-0 items-center gap-2.5 md:gap-3">
-            <NotificationBell items={notifications} />
-            {/* With the sidebar, "ตั้งค่า" is always in view and has this link */}
-            <Link
-              href="/register"
-              aria-label={t("ข้อมูลผู้ป่วย")}
-              className="grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-accent shadow-card transition hover:text-accent-hover md:size-[52px] lg:hidden"
-            >
-              <UserIcon size={22} />
-            </Link>
-          </div>
+          <NotificationBell items={notifications} />
         </div>
       </header>
 
       <div
         className={cx(
           CONTENT_WIDTH,
-          "relative -mt-[50px] grid grid-cols-[minmax(0,1fr)] gap-7 px-4 md:-mt-[68px] md:gap-8 md:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-6",
+          "relative -mt-[50px] px-4 md:-mt-[68px] md:px-8",
         )}
       >
         <section
@@ -219,27 +208,6 @@ export function HomeView() {
               {t("✓ บันทึกครบทุกมื้อแล้ว")}
             </p>
           )}
-        </section>
-
-        {/* Phones / iPad portrait: heading above a card. iPad landscape: heading inside the card, beside "today". */}
-        <section
-          aria-labelledby="notif-title"
-          className="animate-rise lg:overflow-hidden lg:rounded-[24px] lg:bg-surface lg:shadow-card"
-          style={{ animationDelay: "160ms" }}
-        >
-          <h2
-            id="notif-title"
-            className="px-1 text-[19px] font-bold text-ink md:text-[21px] lg:px-6 lg:pt-6 lg:text-[20px]"
-          >
-            {t("การแจ้งเตือน")}
-          </h2>
-          <ul className="mt-3 divide-y divide-divider overflow-hidden rounded-[22px] bg-surface shadow-card md:rounded-[24px] lg:mt-2 lg:rounded-none lg:shadow-none">
-            {notifications.map((n, i) => (
-              <li key={n.id} className="animate-rise" style={{ animationDelay: `${220 + Math.min(i, 5) * 60}ms` }}>
-                <NotificationRow n={n} />
-              </li>
-            ))}
-          </ul>
         </section>
       </div>
     </>
