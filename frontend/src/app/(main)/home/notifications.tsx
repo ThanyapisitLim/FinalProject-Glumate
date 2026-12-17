@@ -92,16 +92,28 @@ function useAnchorRect(anchor: RefObject<HTMLElement | null>) {
 const EDGE = 8;
 /** How far the bubble reaches past the bell's right edge, so the tail lands on its flat top edge, clear of the corner */
 const OVERHANG = 8;
-/** Gap between the bell and the bubble (the tail fills it) */
-const GAP = 12;
-/** Tail size: a soft bump with curved sides that flows into the bubble's top edge */
-const TAIL_W = 30;
-const TAIL_H = 11;
+/**
+ * Thought-bubble dots between the bell and the bubble (like 💭), smallest at the bell.
+ * `x`: left of the bell's middle · `y`: bottom edge above the bubble's top edge.
+ */
+const DOTS = [
+  { size: 6, x: 2, y: 32 },
+  { size: 10, x: 9, y: 19 },
+  { size: 15, x: 19, y: 3 },
+] as const;
+/** Gap between the bell and the bubble: room for the dots */
+const GAP = 40;
 
+// Dots pop out of the bell one by one, then the bubble; closing runs the other way.
+const dot: Variants = {
+  hidden: { opacity: 0, scale: 0 },
+  shown: (i: number) => ({ opacity: 1, scale: 1, transition: { ...SPRING, delay: i * 0.06 } }),
+  gone: (i: number) => ({ opacity: 0, scale: 0, transition: { duration: 0.12, delay: 0.1 + (DOTS.length - 1 - i) * 0.04 } }),
+};
 const bubble: Variants = {
-  hidden: { opacity: 0, scale: 0.25, y: -6 },
-  shown: { opacity: 1, scale: 1, y: 0, transition: SPRING },
-  gone: { opacity: 0, scale: 0.4, y: -6, transition: { duration: 0.16, ease: "easeIn" } },
+  hidden: { opacity: 0, scale: 0.2 },
+  shown: { opacity: 1, scale: 1, transition: { ...SPRING, delay: DOTS.length * 0.06 } },
+  gone: { opacity: 0, scale: 0.3, transition: { duration: 0.16, ease: "easeIn" } },
 };
 
 // The rows follow the bubble out one after another, sliding in from the bell's side.
@@ -115,7 +127,7 @@ const row: Variants = {
 };
 
 /**
- * A speech bubble under the bell, portaled to <body> so nothing on the page can cover it.
+ * A thought bubble under the bell, portaled to <body> so nothing on the page can cover it.
  * (<dialog>.showModal() kept losing its modal state here and drew inside the header.)
  */
 function NotificationsPopup({
@@ -148,10 +160,12 @@ function NotificationsPopup({
     };
   }, [onClose]);
 
-  // The tail points at the middle of the bell and the bubble grows from its tip.
+  // The dots trail from the middle of the bell; the bubble grows from the biggest one.
   const right = rect ? Math.max(EDGE, window.innerWidth - rect.right - OVERHANG) : EDGE;
-  const top = rect ? rect.bottom + GAP : 2 * EDGE;
-  const tailCenter = rect ? window.innerWidth - right - (rect.left + rect.width / 2) : 40; // from the bubble's right edge
+  const top = rect ? rect.bottom + GAP : 2 * EDGE + GAP;
+  const bellX = rect ? rect.left + rect.width / 2 : window.innerWidth - 40;
+  const last = DOTS[DOTS.length - 1];
+  const originRight = window.innerWidth - right - (bellX - last.x); // from the bubble's right edge
 
   return (
     <motion.div
@@ -165,6 +179,19 @@ function NotificationsPopup({
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      {DOTS.map((d, i) => (
+        <motion.span
+          key={d.size}
+          aria-hidden
+          custom={i}
+          variants={dot}
+          initial="hidden"
+          animate="shown"
+          exit="gone"
+          style={{ width: d.size, height: d.size, left: bellX - d.x - d.size / 2, top: top - d.y - d.size }}
+          className="fixed rounded-full bg-surface shadow-[0_2px_6px_rgba(60,20,40,0.15)]"
+        />
+      ))}
       <motion.div
         ref={panel}
         tabIndex={-1}
@@ -179,24 +206,10 @@ function NotificationsPopup({
           top,
           right,
           width: `min(420px, calc(100vw - ${right + 16}px))`,
-          transformOrigin: `calc(100% - ${tailCenter}px) -${TAIL_H}px`,
+          transformOrigin: `calc(100% - ${originRight}px) 0px`,
         }}
-        className="fixed rounded-[24px] rounded-tr-[16px] bg-surface text-left text-ink shadow-[0_18px_50px_rgba(60,20,40,0.22)] outline-none"
+        className="fixed rounded-[24px] bg-surface text-left text-ink shadow-[0_18px_50px_rgba(60,20,40,0.22)] outline-none"
       >
-        {/* tail: overlaps the bubble by 1px so no seam shows */}
-        <svg
-          aria-hidden
-          width={TAIL_W}
-          height={TAIL_H}
-          viewBox={`0 0 ${TAIL_W} ${TAIL_H}`}
-          style={{ right: tailCenter - TAIL_W / 2, top: -TAIL_H + 1 }}
-          className="absolute text-surface"
-        >
-          <path
-            fill="currentColor"
-            d={`M0 ${TAIL_H} C${TAIL_W * 0.3} ${TAIL_H} ${TAIL_W * 0.36} 1.5 ${TAIL_W / 2} 1.5 C${TAIL_W * 0.64} 1.5 ${TAIL_W * 0.7} ${TAIL_H} ${TAIL_W} ${TAIL_H} Z`}
-          />
-        </svg>
         <div className="relative flex items-center justify-between gap-4 border-b border-divider px-5 py-3 md:px-6">
           <h2 id="notif-popup-title" className="text-[19px] font-bold md:text-[20px]">
             {t("การแจ้งเตือน")}
