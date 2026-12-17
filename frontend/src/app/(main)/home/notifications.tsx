@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion, stagger, type Transition, type Variants } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BellIcon, CloseIcon } from "@/components/icons";
+import { BellIcon, ChevronRightIcon, CloseIcon } from "@/components/icons";
 import { cx } from "@/lib/format";
 import { t } from "@/lib/i18n";
 
@@ -19,6 +19,9 @@ export type NotifItem = {
   /** something the patient still has to do (a forgotten entry): counted on the bell like unread */
   todo?: boolean;
 };
+
+/** Bubble and dots: a hairline edge so white reads on the pink header, and a soft layered shadow. */
+const SURFACE = "ring-1 ring-[#f0dce5] shadow-[0_1px_2px_rgba(61,26,43,0.06),0_12px_36px_rgba(61,26,43,0.16)]";
 
 /** Soft spring with a small overshoot: the bubble "pops" out of the bell. */
 const SPRING: Transition = { type: "spring", stiffness: 520, damping: 30, mass: 0.7 };
@@ -43,16 +46,10 @@ export function NotificationBell({ items }: { items: NotifItem[] }) {
         aria-expanded={open}
         className="relative grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-accent shadow-card transition-colors hover:text-accent-hover md:size-[52px]"
       >
-        {/* Rings once when opened */}
-        <motion.span
-          className="grid origin-[50%_10%] place-items-center"
-          animate={open ? { rotate: [0, -16, 13, -9, 5, 0] } : { rotate: 0 }}
-          transition={{ duration: 0.55, ease: "easeInOut" }}
-        >
-          <BellIcon size={22} />
-        </motion.span>
+        <BellIcon size={22} />
+        {/* Hidden while open: the bubble header shows the count */}
         <AnimatePresence>
-          {count ? (
+          {count && !open ? (
             <motion.span
               key={count}
               aria-hidden
@@ -69,7 +66,9 @@ export function NotificationBell({ items }: { items: NotifItem[] }) {
       </motion.button>
       {createPortal(
         <AnimatePresence>
-          {open ? <NotificationsPopup key="notifications" items={items} anchor={bell} onClose={close} /> : null}
+          {open ? (
+            <NotificationsPopup key="notifications" items={items} count={count} anchor={bell} onClose={close} />
+          ) : null}
         </AnimatePresence>,
         document.body,
       )}
@@ -132,10 +131,13 @@ const row: Variants = {
  */
 function NotificationsPopup({
   items,
+  count,
   anchor,
   onClose,
 }: {
   items: NotifItem[];
+  /** unread and to-do items, as on the bell */
+  count: number;
   anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
@@ -169,7 +171,7 @@ function NotificationsPopup({
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 bg-[#2A1F2D]/25 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 bg-[#3d1a2b]/20 backdrop-blur-[3px]"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.18 } }}
@@ -179,6 +181,28 @@ function NotificationsPopup({
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      {/* A sharp copy of the bell above the dimmed page: it rings, and the dots come out of it. Tapping it closes. */}
+      {rect ? (
+        <motion.button
+          type="button"
+          tabIndex={-1}
+          aria-hidden
+          onClick={onClose}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.15, delay: 0.2 } }}
+          style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
+          className="fixed grid place-items-center rounded-full bg-surface text-accent shadow-card"
+        >
+          <motion.span
+            className="grid origin-[50%_10%] place-items-center"
+            animate={{ rotate: [0, -16, 13, -9, 5, 0] }}
+            transition={{ duration: 0.55, ease: "easeInOut" }}
+          >
+            <BellIcon size={22} />
+          </motion.span>
+        </motion.button>
+      ) : null}
       {DOTS.map((d, i) => (
         <motion.span
           key={d.size}
@@ -189,7 +213,7 @@ function NotificationsPopup({
           animate="shown"
           exit="gone"
           style={{ width: d.size, height: d.size, left: bellX - d.x - d.size / 2, top: top - d.y - d.size }}
-          className="fixed rounded-full bg-surface shadow-[0_2px_6px_rgba(60,20,40,0.15)]"
+          className={cx("fixed rounded-full bg-surface", SURFACE)}
         />
       ))}
       <motion.div
@@ -205,29 +229,34 @@ function NotificationsPopup({
         style={{
           top,
           right,
-          width: `min(420px, calc(100vw - ${right + 16}px))`,
+          width: `min(400px, calc(100vw - ${right + 16}px))`,
           transformOrigin: `calc(100% - ${originRight}px) 0px`,
         }}
-        className="fixed rounded-[24px] bg-surface text-left text-ink shadow-[0_18px_50px_rgba(60,20,40,0.22)] outline-none"
+        className={cx("fixed overflow-hidden rounded-[28px] bg-surface text-left text-ink outline-none", SURFACE)}
       >
-        <div className="relative flex items-center justify-between gap-4 border-b border-divider px-5 py-3 md:px-6">
-          <h2 id="notif-popup-title" className="text-[19px] font-bold md:text-[20px]">
+        <div className="flex items-center gap-2.5 px-5 pt-4 pb-2">
+          <h2 id="notif-popup-title" className="text-[19px] font-bold">
             {t("การแจ้งเตือน")}
           </h2>
+          {count ? (
+            <span className="rounded-full bg-tint-3 px-2.5 py-0.5 text-[13px] font-bold text-accent">
+              {t("{count} ใหม่", { count })}
+            </span>
+          ) : null}
           <button
             type="button"
             onClick={onClose}
             aria-label={t("ปิด")}
-            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-tint-1 hover:text-ink"
+            className="-mr-1.5 ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-tint-1 text-muted transition hover:bg-tint-2 hover:text-ink"
           >
-            <CloseIcon size={22} />
+            <CloseIcon size={18} strokeWidth={2.2} />
           </button>
         </div>
         {items.length ? (
           <motion.ul
             variants={list}
-            style={{ maxHeight: `calc(100dvh - ${top + 80}px)` }}
-            className="divide-y divide-divider overflow-x-hidden overflow-y-auto rounded-b-[24px]"
+            style={{ maxHeight: `calc(100dvh - ${top + 72}px)` }}
+            className="space-y-1 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-2"
           >
             {items.map((n) => (
               <motion.li key={n.id} variants={row}>
@@ -236,7 +265,12 @@ function NotificationsPopup({
             ))}
           </motion.ul>
         ) : (
-          <p className="px-6 py-10 text-center text-[16px] text-muted">{t("ยังไม่มีการแจ้งเตือน")}</p>
+          <div className="flex flex-col items-center gap-3 px-6 pt-4 pb-8 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-tint-1 text-accent">
+              <BellIcon size={26} />
+            </span>
+            <p className="text-[15px] text-muted">{t("ยังไม่มีการแจ้งเตือน")}</p>
+          </div>
         )}
       </motion.div>
     </motion.div>
@@ -248,30 +282,21 @@ function NotificationRow({ n, onClick }: { n: NotifItem; onClick: () => void }) 
     <Link
       href={n.href}
       onClick={onClick}
-      className="flex min-h-[70px] items-center gap-4 px-4 py-3 transition hover:bg-tint-1/60 md:min-h-[82px] md:px-6"
+      className={cx(
+        "flex items-center gap-3.5 rounded-[20px] px-3 py-3 transition active:scale-[0.98]",
+        n.unread || n.todo ? "bg-tint-1 hover:bg-tint-2" : "hover:bg-tint-1",
+      )}
     >
-      <span
-        className={cx(
-          "grid size-10 shrink-0 place-items-center rounded-xl md:size-12 md:rounded-[14px]",
-          n.tile,
-        )}
-      >
-        {n.icon}
-      </span>
+      <span className={cx("grid size-11 shrink-0 place-items-center rounded-2xl", n.tile)}>{n.icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] font-bold text-ink md:text-[17px]">
-          {n.title}
-        </span>
-        <span className="mt-0.5 block text-[14px] text-muted md:text-[15px]">
-          {n.subtitle}
-        </span>
+        <span className="block truncate text-[16px] leading-snug font-bold text-ink">{n.title}</span>
+        <span className="mt-0.5 block truncate text-[14px] text-muted">{n.subtitle}</span>
       </span>
       {n.unread ? (
-        <span
-          className="size-2.5 shrink-0 rounded-full bg-accent"
-          aria-label={t("ยังไม่ได้อ่าน")}
-        />
-      ) : null}
+        <span className="size-2.5 shrink-0 rounded-full bg-accent" aria-label={t("ยังไม่ได้อ่าน")} />
+      ) : (
+        <ChevronRightIcon size={18} className="shrink-0 text-pending-line" />
+      )}
     </Link>
   );
 }

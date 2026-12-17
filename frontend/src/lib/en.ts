@@ -230,6 +230,7 @@ export const EN: Record<string, string> = {
   การแจ้งเตือน: "Notifications",
   "การแจ้งเตือน ({count} รายการใหม่)": "Notifications ({count} new)",
   ยังไม่มีการแจ้งเตือน: "No notifications yet",
+  "{count} ใหม่": "{count} new",
   คุณหมอตอบกลับแล้ว: "Your doctor replied",
   คำสั่งยาใหม่จากคุณหมอ: "New prescription",
   "ลืมกรอกค่ามื้อ{meal}": "Missed reading: {meal}",
