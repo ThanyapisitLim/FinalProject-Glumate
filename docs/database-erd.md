@@ -53,6 +53,7 @@ erDiagram
         text_arr treatment_plans "text[]"
         timestamptz consent_at "PDPA"
         timestamptz registered_at "null = ยังไม่กรอกหน้า 3"
+        boolean disabled "แพทย์ปิดใช้งาน · default false"
         timestamptz created_at
     }
 

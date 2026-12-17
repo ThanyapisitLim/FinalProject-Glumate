@@ -6,8 +6,8 @@
  *   4. POST /api/link/verify    → กรอกรหัสที่แพทย์บอก ผูก LINE แล้วเข้าสู่ระบบเลย
  */
 import type { RequestHandler } from "express";
-import { getProfile, findPatientByLogin, linkLine } from "../model/patient.js";
-import { HttpError } from "../utils/http-error.js";
+import { getProfile, findPatientByLogin, isPatientDisabled, linkLine } from "../model/patient.js";
+import { accountDisabled, HttpError } from "../utils/http-error.js";
 import { finishLogin, lineLoginEnabled, startLogin } from "../utils/line.js";
 import { checkRequestLimit, createChallenge, devLogCode, verifyChallenge } from "../utils/otp.js";
 import { lineLink, lineOauth, setSessionCookie } from "../utils/session.js";
@@ -62,6 +62,7 @@ export const requestLink: RequestHandler = async (req, res) => {
   const account = `link:${hn}|${phone}`;
   await checkRequestLimit(account);
   const patient = await findPatientByLogin(hn, phone);
+  if (patient?.disabled) throw accountDisabled();
   const { challengeId, ref, code } = await createChallenge(account, patient?.id ?? null, {
     lineUserId: line.sub,
     lineName: line.name,
@@ -80,6 +81,7 @@ export const verifyLink: RequestHandler = async (req, res) => {
   }
   const patientId = (await verifyChallenge(challengeId, code, line.sub))?.patientId;
   if (!patientId) throw new HttpError(401, "รหัสไม่ถูกต้องหรือหมดอายุ ขอรหัสจากคุณหมออีกครั้ง");
+  if (await isPatientDisabled(patientId)) throw accountDisabled();
   await linkLine(patientId, line.sub);
   lineLink.clear(res);
   setSessionCookie(res, patientId);

@@ -46,6 +46,8 @@ CREATE TABLE patients (
   -- ผูกที่คลินิกต่อหน้าแพทย์ แล้ว OTP ครั้งต่อไปส่งเข้า LINE นี้ · 1 LINE ต่อ 1 ผู้ป่วย
   line_user_id      varchar(64) UNIQUE,
   line_linked_at    timestamptz,
+  -- แพทย์กดปิดใช้งานจากหน้ารายชื่อผู้ป่วย
+  disabled          boolean     NOT NULL DEFAULT false,
   created_at        timestamptz NOT NULL DEFAULT now(),
   -- ลงทะเบียนเสร็จได้ต่อเมื่อให้ความยินยอมแล้ว
   CHECK (registered_at IS NULL OR consent_at IS NOT NULL)

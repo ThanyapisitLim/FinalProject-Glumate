@@ -36,11 +36,17 @@ const PROFILE_COLUMNS = `
   consent_at AS "consentAt", registered_at AS "registeredAt", line_linked_at AS "lineLinkedAt"`;
 
 export async function findPatientByLogin(hn: string, phone: string) {
-  const { rows } = await pool.query<{ id: string; lineUserId: string | null }>(
-    `SELECT id, line_user_id AS "lineUserId" FROM patients WHERE hn = $1 AND phone = $2`,
+  const { rows } = await pool.query<{ id: string; lineUserId: string | null; disabled: boolean }>(
+    `SELECT id, line_user_id AS "lineUserId", disabled FROM patients WHERE hn = $1 AND phone = $2`,
     [hn, phone],
   );
   return rows[0] ?? null;
+}
+
+/** true = แพทย์ปิดใช้งาน · null = ไม่มีผู้ป่วยนี้ (เช่น ถูกลบไปแล้ว) */
+export async function isPatientDisabled(id: string) {
+  const { rows } = await pool.query<{ disabled: boolean }>("SELECT disabled FROM patients WHERE id = $1", [id]);
+  return rows[0]?.disabled ?? null;
 }
 
 /**

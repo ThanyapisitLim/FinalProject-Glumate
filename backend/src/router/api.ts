@@ -17,6 +17,7 @@ import {
   postPatient,
   postPrescription,
   putPatient,
+  putPatientDisabled,
   putPatientMessagesRead,
   requireOwnPatient,
 } from "../controller/doctor-patients.js";
@@ -84,6 +85,8 @@ api.get("/doctor/patients/:id", requireDoctor, requireOwnPatient, getPatient);
 // แก้ / ลบผู้ป่วยที่เพิ่มผิด ได้เฉพาะก่อนผู้ป่วยลงทะเบียน
 api.put("/doctor/patients/:id", requireDoctor, requireOwnPatient, putPatient);
 api.delete("/doctor/patients/:id", requireDoctor, requireOwnPatient, deletePatient);
+// ปิด / เปิดใช้งานผู้ป่วย (patients.disabled)
+api.put("/doctor/patients/:id/disabled", requireDoctor, requireOwnPatient, putPatientDisabled);
 api.post(
   "/doctor/patients/:id/messages",
   requireDoctor,

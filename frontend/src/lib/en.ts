@@ -334,6 +334,7 @@ export const EN: Record<string, string> = {
     "The code is wrong or has expired. If you didn't get one, check your HN and phone number",
   "ขอรหัสบ่อยเกินไป กรุณาลองใหม่ใน 1 ชั่วโมง": "Too many code requests. Try again in 1 hour",
   "ยังไม่เปิดให้ส่งรหัส OTP กรุณาติดต่อคลินิก": "OTP codes are not available yet. Please contact the clinic",
+  "บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อคลินิก": "This account has been disabled. Please contact the clinic",
   กรุณายินยอมให้ทีมแพทย์ดูข้อมูลก่อนบันทึก: "Please agree to share your data with your care team first",
   กรุณาลงทะเบียนก่อนบันทึกค่า: "Please register before recording",
   "ค่าน้ำตาลต้องอยู่ระหว่าง 20–600": "Glucose must be between 20 and 600",

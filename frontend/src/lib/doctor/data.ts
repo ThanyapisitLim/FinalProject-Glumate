@@ -21,6 +21,7 @@ import {
   postReply,
   putMessagesRead,
   putPatient,
+  putPatientDisabled,
   type ApiPatientDetail,
   type ApiPatientSummary,
   type LinkRequest,
@@ -40,6 +41,8 @@ export type PatientRow = {
   edd: string | null;
   diabetesType: DiabetesType | null;
   registered: boolean;
+  /** turned off by the doctor (patients.disabled) */
+  disabled: boolean;
   lastReadingDate: string | null;
   unread: number;
   /** ISO timestamp: the doctor's last reply or prescription */
@@ -121,6 +124,7 @@ const toRow = (p: ApiPatientSummary): PatientRow => ({
   edd: p.edd,
   diabetesType: p.diabetesType as DiabetesType | null,
   registered: p.registeredAt !== null,
+  disabled: p.disabled,
   lastReadingDate: p.lastReadingDate,
   unread: p.unread,
   lastFollowUp: p.lastFollowUp,
@@ -320,6 +324,12 @@ export async function editPatient(id: string, hn: string, phone: string) {
 /** Remove a patient added by mistake (only before they register). */
 export async function removePatient(id: string) {
   await deletePatient(id);
+  await patients.refresh();
+}
+
+/** Turn a patient off or back on; saved as patients.disabled (true / false). */
+export async function setPatientDisabled(id: string, disabled: boolean) {
+  await putPatientDisabled(id, disabled);
   await patients.refresh();
 }
 

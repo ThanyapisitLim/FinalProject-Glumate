@@ -27,6 +27,8 @@ export type ApiPatientSummary = {
   /** ISO timestamps */
   registeredAt: string | null;
   lineLinkedAt: string | null;
+  /** true = the doctor turned this patient off (patients.disabled) */
+  disabled: boolean;
   /** "YYYY-MM-DD" */
   lastReadingDate: string | null;
   unread: number;
@@ -84,6 +86,8 @@ export const postPatient = (hn: string, phone: string) => call<{ id: string }>("
 /** Only before the patient registers (fixing a wrong HN or number). */
 export const putPatient = (id: string, hn: string, phone: string) => call<null>("PUT", `/patients/${id}`, { hn, phone });
 export const deletePatient = (id: string) => call<null>("DELETE", `/patients/${id}`);
+export const putPatientDisabled = (id: string, disabled: boolean) =>
+  call<null>("PUT", `/patients/${id}/disabled`, { disabled });
 export const getPatient = (id: string) => call<ApiPatientDetail>("GET", `/patients/${id}`);
 /** Fields: subject, body, photo (JPEG, up to 4). */
 export const postReply = (id: string, form: FormData) => call<{ id: string }>("POST", `/patients/${id}/messages`, form);

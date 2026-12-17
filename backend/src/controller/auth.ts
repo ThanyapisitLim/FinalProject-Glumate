@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
-import { findPatientByLogin, getProfile } from "../model/patient.js";
-import { HttpError } from "../utils/http-error.js";
+import { findPatientByLogin, getProfile, isPatientDisabled } from "../model/patient.js";
+import { accountDisabled, HttpError } from "../utils/http-error.js";
 import { lineLoginEnabled } from "../utils/line.js";
 import {
   assertOtpDelivery,
@@ -24,10 +24,12 @@ export function parseLogin(body: unknown) {
  * HN + เบอร์ → ถ้าผูก LINE แล้ว ส่ง OTP (next: "otp") ถ้ายังไม่ผูก ให้ไปผูก LINE ก่อน (next: "line")
  * ผูกครั้งแรกต้องใช้รหัสที่ขึ้นใน dashboard แพทย์ (controller/line.ts) คนที่แค่รู้ HN + เบอร์จึงผูกแทนไม่ได้
  * HN ที่ไม่มีอยู่ตอบเหมือนผู้ป่วยที่ยังไม่ผูก · ผู้ที่รู้ทั้ง HN และเบอร์จะรู้ได้แค่ว่าผูก LINE แล้วหรือยัง
+ * และถูกแพทย์ปิดใช้งานหรือไม่ (ตอบ 403 ไม่ส่งรหัส)
  */
 export const requestOtp: RequestHandler = async (req, res) => {
   const { hn, phone } = parseLogin(req.body);
   const patient = await findPatientByLogin(hn, phone);
+  if (patient?.disabled) throw accountDisabled();
   // ยังไม่ได้ตั้ง LINE Login (เช่นตอน dev): ทุกคนใช้ OTP ตาม OTP_CHANNEL
   if (!patient?.lineUserId && lineLoginEnabled()) {
     res.json({ next: "line" });
@@ -51,6 +53,8 @@ export const verifyOtp: RequestHandler = async (req, res) => {
   if (!patientId || !profile) {
     throw new HttpError(401, "รหัสไม่ถูกต้องหรือหมดอายุ ถ้าไม่ได้รับรหัส ให้ตรวจ HN และเบอร์โทรอีกครั้ง");
   }
+  // แพทย์ปิดใช้งานระหว่างที่รอกรอกรหัส
+  if (await isPatientDisabled(patientId)) throw accountDisabled();
   setSessionCookie(res, patientId);
   res.json(profile);
 };

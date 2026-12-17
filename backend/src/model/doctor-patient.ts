@@ -18,6 +18,8 @@ export type PatientSummary = {
   diabetesType: string | null;
   registeredAt: Date | null;
   lineLinkedAt: Date | null;
+  /** true = แพทย์ปิดใช้งานผู้ป่วยคนนี้ */
+  disabled: boolean;
   /** วันที่ของค่าน้ำตาลล่าสุด "YYYY-MM-DD" */
   lastReadingDate: string | null;
   /** ข้อความจากผู้ป่วยที่แพทย์ยังไม่ได้เปิดอ่าน */
@@ -31,7 +33,7 @@ export async function listDoctorPatients(doctorId: string) {
   const { rows } = await pool.query<PatientSummary>(
     `SELECT p.id, p.hn, p.phone, p.first_name AS "firstName", p.last_name AS "lastName", p.edd,
             p.diabetes_type AS "diabetesType", p.registered_at AS "registeredAt",
-            p.line_linked_at AS "lineLinkedAt", p.created_at AS "createdAt",
+            p.line_linked_at AS "lineLinkedAt", p.disabled, p.created_at AS "createdAt",
             (SELECT max(r.reading_date) FROM glucose_readings r WHERE r.patient_id = p.id) AS "lastReadingDate",
             (SELECT count(*)::int FROM messages m
              WHERE m.patient_id = p.id AND m.sender_type = 'patient' AND m.read_at IS NULL) AS unread,
@@ -99,6 +101,11 @@ export async function deletePendingPatient(doctorId: string, patientId: string) 
     if ((err as { code?: string }).code === "23503") throw new HttpError(409, "ลบไม่ได้ เพราะผู้ป่วยมีข้อมูลในระบบแล้ว");
     throw err;
   }
+}
+
+/** แพทย์กดปิด / เปิดใช้งานผู้ป่วย · เก็บใน patients.disabled */
+export async function setPatientDisabled(doctorId: string, patientId: string, disabled: boolean) {
+  await pool.query("UPDATE patients SET disabled = $3 WHERE id = $1 AND doctor_id = $2", [patientId, doctorId, disabled]);
 }
 
 /** แพทย์ตอบแชท · ข้อความกับรูปแนบเข้า DB พร้อมกันหรือไม่เข้าเลย · `photoKeys` อัปโหลดไว้ก่อนแล้ว */

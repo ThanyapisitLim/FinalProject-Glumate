@@ -11,6 +11,7 @@ import {
   isDoctorsPatient,
   listDoctorPatients,
   markPatientMessagesRead,
+  setPatientDisabled,
   updatePendingPatient,
 } from "../model/doctor-patient.js";
 import { getAttachmentKey, listMessages } from "../model/message.js";
@@ -69,6 +70,14 @@ export const putPatient: RequestHandler = async (req, res) => {
 /** ลบผู้ป่วยที่เพิ่มผิด ก่อนผู้ป่วยลงทะเบียน */
 export const deletePatient: RequestHandler = async (_req, res) => {
   if (!(await deletePendingPatient(res.locals.doctorId, res.locals.patientId))) throw alreadyRegistered();
+  res.status(204).end();
+};
+
+/** PUT /doctor/patients/:id/disabled { disabled: boolean } · ปิด / เปิดใช้งานผู้ป่วย */
+export const putPatientDisabled: RequestHandler = async (req, res) => {
+  const { disabled } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof disabled !== "boolean") throw new HttpError(400, "disabled ต้องเป็น true หรือ false");
+  await setPatientDisabled(res.locals.doctorId, res.locals.patientId, disabled);
   res.status(204).end();
 };
 

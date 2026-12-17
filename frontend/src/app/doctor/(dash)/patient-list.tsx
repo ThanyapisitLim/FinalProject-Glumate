@@ -6,7 +6,8 @@ import { use, useState } from "react";
 import { browser } from "react-dom";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, SearchIcon } from "@/components/icons";
 import { DASH_WIDTH, DiabetesChip, Pill, dashInput } from "@/components/doctor/ui";
-import { usePatients, type PatientRow } from "@/lib/doctor/data";
+import { errorMessage } from "@/lib/api";
+import { setPatientDisabled, usePatients, type PatientRow } from "@/lib/doctor/data";
 import { DIABETES_CHIP, fullName, gaText, gestationalAge } from "@/lib/doctor/derive";
 import { cx, formatDateYear, formatPhone, fromIsoDate } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
@@ -108,7 +109,7 @@ export function PatientList() {
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-[22px] bg-surface shadow-card">
-        <table className="w-full min-w-[880px] border-collapse text-left">
+        <table className="w-full min-w-[1000px] border-collapse text-left">
           <thead>
             <tr className="border-b border-divider bg-tint-1/60 text-[14px] text-muted">
               {COLUMNS.map((c) => {
@@ -138,6 +139,9 @@ export function PatientList() {
                   </th>
                 );
               })}
+              <th scope="col" className="px-4 py-2 font-bold whitespace-nowrap">
+                การใช้งาน
+              </th>
               <th scope="col" className="w-12">
                 <span className="sr-only">เปิด</span>
               </th>
@@ -162,7 +166,13 @@ export function PatientList() {
 function InvitedRow({ patient: p, highlight }: { patient: PatientRow; highlight: boolean }) {
   const dash = <span className="text-muted">–</span>;
   return (
-    <tr className={cx("border-b border-divider text-[16px] last:border-0", highlight && "bg-ok-bg/50")}>
+    <tr
+      className={cx(
+        "border-b border-divider text-[16px] last:border-0",
+        highlight && "bg-ok-bg/50",
+        p.disabled && "bg-tint-1/40 text-muted",
+      )}
+    >
       <td className="px-4 py-5 pl-6 text-muted tabular-nums">{p.hn}</td>
       <td className="px-4 py-5">
         <Pill className="bg-notice-bg text-notice">รอผู้ป่วยลงทะเบียน</Pill>
@@ -173,6 +183,9 @@ function InvitedRow({ patient: p, highlight }: { patient: PatientRow; highlight:
       <td className="px-4 py-5">{dash}</td>
       <td className="px-4 py-5 text-muted">ยังไม่เคยส่ง</td>
       <td className="px-4 py-5">{dash}</td>
+      <td className="px-4 py-5">
+        <DisableSwitch patient={p} />
+      </td>
       <td className="pr-4 text-right">
         <EditPatientButton patient={p} />
       </td>
@@ -189,7 +202,10 @@ function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOp
   return (
     <tr
       onClick={onOpen}
-      className="cursor-pointer border-b border-divider text-[16px] last:border-0 hover:bg-tint-1/50"
+      className={cx(
+        "cursor-pointer border-b border-divider text-[16px] last:border-0 hover:bg-tint-1/50",
+        p.disabled && "bg-tint-1/40 [&>td:not(:nth-last-child(-n+2))]:opacity-50",
+      )}
     >
       <td className="px-4 py-5 pl-6 text-muted tabular-nums">{p.hn}</td>
       <td className="px-4 py-5">
@@ -218,9 +234,56 @@ function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOp
           <span className="text-muted">–</span>
         )}
       </td>
+      <td className="px-4 py-5" onClick={(e) => e.stopPropagation()}>
+        <DisableSwitch patient={p} />
+      </td>
       <td className="pr-4 text-muted">
         <ChevronRightIcon size={22} />
       </td>
     </tr>
+  );
+}
+
+/** On = in use; off = the doctor disabled this patient (saved as patients.disabled = true). */
+function DisableSwitch({ patient: p }: { patient: PatientRow }) {
+  const [saving, setSaving] = useState(false);
+  const active = !p.disabled;
+  const toggle = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await setPatientDisabled(p.id, active);
+    } catch (err) {
+      window.alert(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={active}
+      aria-label={`ใช้งาน HN ${p.hn}`}
+      disabled={saving}
+      onClick={toggle}
+      className="inline-flex items-center gap-2 rounded-full py-1 pr-2 text-[14px] font-bold whitespace-nowrap focus-visible:ring-[3px] focus-visible:ring-accent/30 focus-visible:outline-none disabled:opacity-50"
+    >
+      <span
+        aria-hidden="true"
+        className={cx(
+          "relative inline-block h-6 w-11 shrink-0 rounded-full transition",
+          active ? "bg-primary" : "bg-line",
+        )}
+      >
+        <span
+          className={cx(
+            "absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform",
+            active && "translate-x-5",
+          )}
+        />
+      </span>
+      <span className={active ? "text-ink" : "text-muted"}>{active ? "ใช้งาน" : "ปิดใช้งาน"}</span>
+    </button>
   );
 }
