@@ -6,7 +6,6 @@ import { use, useState } from "react";
 import { browser } from "react-dom";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, SearchIcon } from "@/components/icons";
 import { DASH_WIDTH, DiabetesChip, Pill, dashInput } from "@/components/doctor/ui";
-import { DisableSwitch } from "@/components/doctor/disable-switch";
 import { usePatients, type PatientRow } from "@/lib/doctor/data";
 import { DIABETES_CHIP, fullName, gaText, gestationalAge } from "@/lib/doctor/derive";
 import { cx, formatDateYear, formatPhone, fromIsoDate } from "@/lib/format";
@@ -109,7 +108,7 @@ export function PatientList() {
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-[22px] bg-surface shadow-card">
-        <table className="w-full min-w-[1000px] border-collapse text-left">
+        <table className="w-full min-w-[880px] border-collapse text-left">
           <thead>
             <tr className="border-b border-divider bg-tint-1/60 text-[14px] text-muted">
               {COLUMNS.map((c) => {
@@ -139,9 +138,6 @@ export function PatientList() {
                   </th>
                 );
               })}
-              <th scope="col" className="px-4 py-2 font-bold whitespace-nowrap">
-                การใช้งาน
-              </th>
               <th scope="col" className="w-12">
                 <span className="sr-only">เปิด</span>
               </th>
@@ -166,13 +162,7 @@ export function PatientList() {
 function InvitedRow({ patient: p, highlight }: { patient: PatientRow; highlight: boolean }) {
   const dash = <span className="text-muted">–</span>;
   return (
-    <tr
-      className={cx(
-        "border-b border-divider text-[16px] last:border-0",
-        highlight && "bg-ok-bg/50",
-        p.disabled && "bg-tint-1/40 text-muted",
-      )}
-    >
+    <tr className={cx("border-b border-divider text-[16px] last:border-0", highlight && "bg-ok-bg/50")}>
       <td className="px-4 py-5 pl-6 text-muted tabular-nums">{p.hn}</td>
       <td className="px-4 py-5">
         <Pill className="bg-notice-bg text-notice">รอผู้ป่วยลงทะเบียน</Pill>
@@ -183,9 +173,6 @@ function InvitedRow({ patient: p, highlight }: { patient: PatientRow; highlight:
       <td className="px-4 py-5">{dash}</td>
       <td className="px-4 py-5 text-muted">ยังไม่เคยส่ง</td>
       <td className="px-4 py-5">{dash}</td>
-      <td className="px-4 py-5">
-        <DisableSwitch patient={p} />
-      </td>
       <td className="pr-4 text-right">
         <EditPatientButton patient={p} />
       </td>
@@ -204,7 +191,7 @@ function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOp
       onClick={onOpen}
       className={cx(
         "cursor-pointer border-b border-divider text-[16px] last:border-0 hover:bg-tint-1/50",
-        p.disabled && "bg-tint-1/40 [&>td:not(:nth-last-child(-n+2))]:opacity-50",
+        p.disabled && "bg-tint-1/40",
       )}
     >
       <td className="px-4 py-5 pl-6 text-muted tabular-nums">{p.hn}</td>
@@ -212,6 +199,7 @@ function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOp
         <Link href={href} onClick={(e) => e.stopPropagation()} className="font-bold whitespace-nowrap text-ink hover:text-accent">
           {fullName(p)}
         </Link>
+        {p.disabled ? <Pill className="ml-2 bg-tint-2 text-muted">ปิดใช้งาน</Pill> : null}
       </td>
       <td className="px-4 py-5 whitespace-nowrap">{ga ? `${ga} สัปดาห์` : dash}</td>
       <td className="px-4 py-5">{p.diabetesType ? <DiabetesChip type={p.diabetesType} /> : dash}</td>
@@ -233,9 +221,6 @@ function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOp
         ) : (
           <span className="text-muted">–</span>
         )}
-      </td>
-      <td className="px-4 py-5" onClick={(e) => e.stopPropagation()}>
-        <DisableSwitch patient={p} />
       </td>
       <td className="pr-4 text-muted">
         <ChevronRightIcon size={22} />

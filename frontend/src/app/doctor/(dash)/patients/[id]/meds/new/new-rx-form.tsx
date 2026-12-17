@@ -269,8 +269,8 @@ function Form({ patient: p }: { patient: DoctorPatient }) {
               <p className="text-[15px] text-muted">{doctorName}</p>
               <div className="mt-4 space-y-3">
                 {items.length ? (
-                  items.map((i) => (
-                    <div key={`${i.insulin}-${i.injectTime}`} className="flex items-center justify-between rounded-[14px] bg-tint-1 px-4 py-3">
+                  items.map((i, n) => (
+                    <div key={`${n}-${i.insulin}-${i.injectTime}`} className="flex items-center justify-between rounded-[14px] bg-tint-1 px-4 py-3">
                       <div>
                         <p className="text-[16px] font-bold text-ink">{i.insulin}</p>
                         <p className="text-[14px] text-muted">{i.injectTime}</p>

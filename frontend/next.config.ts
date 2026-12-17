@@ -48,6 +48,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // เมนู "ตั้งค่า" ของผู้ป่วยแต่ละคนเปิดที่หน้าย่อยแรก (ข้อมูลผู้ป่วย)
+  async redirects() {
+    return [
+      {
+        source: "/doctor/patients/:id/settings",
+        destination: "/doctor/patients/:id/settings/info",
+        permanent: false,
+      },
+    ];
+  },
   // ให้ browser เห็น API เป็นโดเมนเดียวกับเว็บ cookie ของ session จึงใช้ SameSite=Strict ได้
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];

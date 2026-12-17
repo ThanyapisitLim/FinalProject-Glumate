@@ -147,8 +147,9 @@ function Regimen({ patient: p, base }: { patient: DoctorPatient; base: string })
       </SectionHead>
       {rx?.items.length ? (
         <div className="grid gap-4 md:grid-cols-2">
-          {rx.items.map((i) => (
-            <div key={`${i.insulin}-${i.injectTime}`} className="flex items-center justify-between rounded-[16px] bg-tint-1 px-5 py-4">
+          {rx.items.map((i, n) => (
+            // The same insulin can be given twice at one time, so the position keeps keys unique.
+            <div key={`${n}-${i.insulin}-${i.injectTime}`} className="flex items-center justify-between rounded-[16px] bg-tint-1 px-5 py-4">
               <div>
                 <p className="text-[17px] font-bold text-ink">
                   {i.insulin}
