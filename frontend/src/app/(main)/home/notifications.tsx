@@ -89,11 +89,14 @@ function useAnchorRect(anchor: RefObject<HTMLElement | null>) {
 }
 
 /** Space kept between the bubble and the screen edges */
-const EDGE = 16;
-/** Gap between the bell and the bubble (the tail sits in it) */
+const EDGE = 8;
+/** How far the bubble reaches past the bell's right edge, so the tail lands on its flat top edge, clear of the corner */
+const OVERHANG = 8;
+/** Gap between the bell and the bubble (the tail fills it) */
 const GAP = 12;
-/** Half the width of the bubble's tail */
-const TAIL = 8;
+/** Tail size: a soft bump with curved sides that flows into the bubble's top edge */
+const TAIL_W = 30;
+const TAIL_H = 11;
 
 const bubble: Variants = {
   hidden: { opacity: 0, scale: 0.25, y: -6 },
@@ -124,12 +127,13 @@ function NotificationsPopup({
   anchor: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
-  const closeButton = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const rect = useAnchorRect(anchor);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    closeButton.current?.focus();
+    // Focus the bubble itself (no visible ring), so keyboard and screen readers start inside it.
+    panel.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -144,10 +148,10 @@ function NotificationsPopup({
     };
   }, [onClose]);
 
-  // Right edge lines up with the bell; the tail points at its middle and the bubble grows from there.
-  const right = rect ? Math.max(EDGE, window.innerWidth - rect.right) : EDGE;
-  const top = rect ? rect.bottom + GAP : EDGE;
-  const tailRight = rect ? rect.width / 2 - TAIL : 2 * EDGE;
+  // The tail points at the middle of the bell and the bubble grows from its tip.
+  const right = rect ? Math.max(EDGE, window.innerWidth - rect.right - OVERHANG) : EDGE;
+  const top = rect ? rect.bottom + GAP : 2 * EDGE;
+  const tailCenter = rect ? window.innerWidth - right - (rect.left + rect.width / 2) : 40; // from the bubble's right edge
 
   return (
     <motion.div
@@ -162,6 +166,8 @@ function NotificationsPopup({
       }}
     >
       <motion.div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="notif-popup-title"
@@ -172,23 +178,30 @@ function NotificationsPopup({
         style={{
           top,
           right,
-          width: `min(420px, calc(100vw - ${right + EDGE}px))`,
-          transformOrigin: `calc(100% - ${tailRight + TAIL}px) -${GAP}px`,
+          width: `min(420px, calc(100vw - ${right + 16}px))`,
+          transformOrigin: `calc(100% - ${tailCenter}px) -${TAIL_H}px`,
         }}
-        className="fixed rounded-[24px] bg-surface text-left text-ink shadow-[0_18px_50px_rgba(60,20,40,0.22)]"
+        className="fixed rounded-[24px] rounded-tr-[16px] bg-surface text-left text-ink shadow-[0_18px_50px_rgba(60,20,40,0.22)] outline-none"
       >
-        {/* tail */}
-        <span
+        {/* tail: overlaps the bubble by 1px so no seam shows */}
+        <svg
           aria-hidden
-          style={{ right: tailRight }}
-          className="absolute -top-[7px] size-4 rotate-45 rounded-[3px] bg-surface"
-        />
+          width={TAIL_W}
+          height={TAIL_H}
+          viewBox={`0 0 ${TAIL_W} ${TAIL_H}`}
+          style={{ right: tailCenter - TAIL_W / 2, top: -TAIL_H + 1 }}
+          className="absolute text-surface"
+        >
+          <path
+            fill="currentColor"
+            d={`M0 ${TAIL_H} C${TAIL_W * 0.3} ${TAIL_H} ${TAIL_W * 0.36} 1.5 ${TAIL_W / 2} 1.5 C${TAIL_W * 0.64} 1.5 ${TAIL_W * 0.7} ${TAIL_H} ${TAIL_W} ${TAIL_H} Z`}
+          />
+        </svg>
         <div className="relative flex items-center justify-between gap-4 border-b border-divider px-5 py-3 md:px-6">
           <h2 id="notif-popup-title" className="text-[19px] font-bold md:text-[20px]">
             {t("การแจ้งเตือน")}
           </h2>
           <button
-            ref={closeButton}
             type="button"
             onClick={onClose}
             aria-label={t("ปิด")}
