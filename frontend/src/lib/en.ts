@@ -74,7 +74,6 @@ export const EN: Record<string, string> = {
   "นโยบายความเป็นส่วนตัว": "Privacy policy",
   "บันทึกค่า อ่านสีในตาราง และเวลาตรวจ": "Recording, logbook colours and test times",
   "รายงานปัญหา": "Report a problem",
-  "ร่าง: โรงพยาบาลต้องตรวจและแก้ข้อความนี้ก่อนใช้งานจริง": "Draft: the hospital must review and edit this text before real use.",
   "ส่งคำขอลบบัญชี": "Send deletion request",
   "ส่งคำขอแล้วเมื่อ {date} คลินิกจะติดต่อกลับ": "Request sent on {date}. The clinic will contact you.",
   "ส่งคำขอให้คลินิกดำเนินการ": "Ask the clinic to do it",

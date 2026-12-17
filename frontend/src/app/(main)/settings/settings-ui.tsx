@@ -122,12 +122,3 @@ export function Prose({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-/** Shown on texts the hospital still has to write or approve. */
-export function DraftNotice({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-2xl border-[1.5px] border-dashed border-notice/50 bg-notice-bg px-4 py-3 text-[14px] text-notice">
-      {children}
-    </p>
-  );
-}

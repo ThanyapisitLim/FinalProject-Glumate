@@ -1,8 +1,7 @@
 /**
  * Long texts for the pages inside settings, in both languages (too long for lib/en.ts).
  * Guide and FAQ describe how the app works. Terms are the project's participant information sheet.
- * Privacy is a DRAFT: the hospital's legal and clinical teams must write or approve the final wording
- * before real patients use the app.
+ * The privacy page shows the consent document instead (lib/consent.ts).
  */
 /** `sub`: the title is a numbered step under the section before it (a smaller heading). */
 export type Section = { title?: string; sub?: boolean; body?: string[]; list?: string[] };
@@ -148,95 +147,6 @@ export const EMERGENCY: { th: string[]; en: string[] } = {
     "Your baby moves less or not at all",
     "Bad headache or blurred vision",
     "Fits, fainting, or feeling faint, shaky and sweaty",
-  ],
-};
-
-export const PRIVACY: Doc = {
-  th: [
-    {
-      title: "ข้อมูลที่เราเก็บ",
-      list: [
-        "HN และเบอร์โทรที่คลินิกลงทะเบียนไว้",
-        "ข้อมูลที่คุณกรอก: ชื่อ วันเกิด น้ำหนัก ส่วนสูง อายุครรภ์ กำหนดคลอด ประเภทเบาหวาน โรคร่วม ประวัติแพ้ยา แผนการรักษา",
-        "ค่าน้ำตาล เวลาที่ตรวจ อาหาร รูปอาหาร และหมายเหตุ",
-        "ข้อความและรูปที่ส่งคุยกับคุณหมอ",
-        "บัญชี LINE ที่เชื่อม (รหัสผู้ใช้ ชื่อ และรูปโปรไฟล์)",
-        "ข้อมูลอุปกรณ์เมื่อคุณรายงานปัญหา (เวอร์ชันแอป เบราว์เซอร์ ขนาดจอ)",
-      ],
-    },
-    {
-      title: "ใช้เพื่ออะไร",
-      list: [
-        "ให้ทีมแพทย์ติดตามระดับน้ำตาลและปรับการรักษาระหว่างตั้งครรภ์",
-        "ส่งรหัสเข้าสู่ระบบและการแจ้งเตือนเกี่ยวกับการดูแลของคุณ",
-        "แก้ไขปัญหาการใช้งานแอป",
-      ],
-      body: ["ข้อมูลสุขภาพเป็นข้อมูลอ่อนไหว เราใช้ตามความยินยอมที่คุณให้ไว้ตอนลงทะเบียน ไม่ขาย และไม่ใช้เพื่อโฆษณา"],
-    },
-    {
-      title: "ใครเห็นข้อมูล",
-      body: ["คุณ และทีมแพทย์เจ้าของไข้ของคลินิกเท่านั้น รูปทั้งหมดเก็บแบบส่วนตัว เปิดได้เฉพาะผ่านแอปหลังเข้าสู่ระบบ"],
-    },
-    {
-      title: "เก็บไว้ที่ไหนและนานเท่าไร",
-      body: [
-        "ฐานข้อมูลและที่เก็บไฟล์ของผู้ให้บริการคลาวด์ ในภูมิภาคสิงคโปร์ ข้อมูลเข้ารหัสระหว่างส่ง",
-        "ระยะเวลาเก็บ: [รอโรงพยาบาลกำหนด]",
-      ],
-    },
-    {
-      title: "สิทธิ์ของคุณตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล",
-      list: [
-        "ขอดูหรือขอสำเนาข้อมูลของคุณ",
-        "แก้ไขข้อมูล: เมนู \"แก้ไขข้อมูลผู้ใช้งาน\"",
-        "ถอนความยินยอม หรือขอลบบัญชีและข้อมูล: เมนู \"ขอลบบัญชีและข้อมูล\"",
-        "ร้องเรียนต่อสำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคล",
-      ],
-    },
-    { title: "ติดต่อ", body: ["คลินิกฝากครรภ์: [รอข้อมูลติดต่อจากโรงพยาบาล]"] },
-  ],
-  en: [
-    {
-      title: "What we collect",
-      list: [
-        "The HN and phone number the clinic registered",
-        "What you enter: name, date of birth, weight, height, gestational age, due date, diabetes type, other conditions, drug allergies, treatment plan",
-        "Glucose values, test times, food, food photos and notes",
-        "Messages and photos you send to your doctor",
-        "The LINE account you link (user ID, name and profile picture)",
-        "Device details when you report a problem (app version, browser, screen size)",
-      ],
-    },
-    {
-      title: "Why",
-      list: [
-        "So your doctor's team can follow your glucose and adjust your care during pregnancy",
-        "To send sign-in codes and notices about your care",
-        "To fix problems with the app",
-      ],
-      body: ["Health data is sensitive. We use it based on the consent you gave when registering. We never sell it or use it for advertising."],
-    },
-    {
-      title: "Who can see it",
-      body: ["Only you and your doctor's team at the clinic. All photos are private and open only in the app after signing in."],
-    },
-    {
-      title: "Where and how long",
-      body: [
-        "In a cloud provider's database and file storage in the Singapore region. Data is encrypted in transit.",
-        "Retention period: [to be set by the hospital]",
-      ],
-    },
-    {
-      title: "Your rights under Thailand's PDPA",
-      list: [
-        "See or get a copy of your data",
-        "Correct it: \"Edit my information\"",
-        "Withdraw consent or ask to delete your account and data: \"Delete my account and data\"",
-        "Complain to the Personal Data Protection Committee",
-      ],
-    },
-    { title: "Contact", body: ["Antenatal clinic: [contact details from the hospital]"] },
   ],
 };
 
