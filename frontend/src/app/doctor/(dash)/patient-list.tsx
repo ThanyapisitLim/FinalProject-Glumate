@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 import { browser } from "react-dom";
-import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, SearchIcon } from "@/components/icons";
-import { DASH_WIDTH, DiabetesChip, Pill, dashInput } from "@/components/doctor/ui";
+import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, DownloadIcon, SearchIcon } from "@/components/icons";
+import { DASH_WIDTH, DiabetesChip, Pill, dashInput, secondaryBtn } from "@/components/doctor/ui";
+import { errorMessage } from "@/lib/api";
+import { getPatientsExport } from "@/lib/doctor/api";
+import { download, patientsZip } from "@/lib/doctor/csv";
 import { usePatients, type PatientRow } from "@/lib/doctor/data";
 import { DIABETES_CHIP, fullName, gaText, gestationalAge } from "@/lib/doctor/derive";
-import { cx, formatDateYear, formatPhone, fromIsoDate } from "@/lib/format";
+import { cx, formatDateYear, formatPhone, fromIsoDate, toIsoDate } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { AddPatientButton, EditPatientButton } from "./add-patient-dialog";
 import { LinkRequests } from "./link-requests";
@@ -84,12 +87,15 @@ export function PatientList() {
           ผู้ป่วยของฉัน
           <span className="text-[18px] font-normal text-muted">{all.length} คน</span>
         </h1>
-        <AddPatientButton
-          onAdded={(hn) => {
-            setQuery("");
-            setJustAdded(hn);
-          }}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <ExportButton rows={[...waiting, ...shown]} now={now} />
+          <AddPatientButton
+            onAdded={(hn) => {
+              setQuery("");
+              setJustAdded(hn);
+            }}
+          />
+        </div>
       </div>
 
       <LinkRequests />
@@ -156,6 +162,39 @@ export function PatientList() {
         {shown.length + waiting.length === 0 ? <p className="p-10 text-center text-[16px] text-muted">ไม่พบผู้ป่วยที่ค้นหา</p> : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * Exports the patients in the table (the current search and sort, waiting patients first): a ZIP with
+ * one CSV per table (profile, glucose, thresholds, test plans, prescriptions), fetched when clicked.
+ */
+function ExportButton({ rows, now }: { rows: PatientRow[]; now: Date }) {
+  const [busy, setBusy] = useState(false);
+  const exportCsv = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = await getPatientsExport();
+      const byId = new Map(data.patients.map((p) => [p.id, p]));
+      const profiles = rows.flatMap((r) => byId.get(r.id) ?? []);
+      download(`glumate-export-${toIsoDate(now)}.zip`, patientsZip(data, profiles, now));
+    } catch (err) {
+      window.alert(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      disabled={busy || rows.length === 0}
+      onClick={exportCsv}
+      className={cx(secondaryBtn, "disabled:pointer-events-none disabled:opacity-50")}
+    >
+      <DownloadIcon size={20} strokeWidth={2.2} />
+      {busy ? "กำลังเตรียมไฟล์…" : "Export CSV"}
+    </button>
   );
 }
 

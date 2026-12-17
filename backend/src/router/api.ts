@@ -14,6 +14,7 @@ import {
   getPatientReadingPhoto,
   deletePatient,
   getPatients,
+  getPatientsExport,
   postDoctorMessage,
   postPatient,
   postPrescription,
@@ -82,6 +83,8 @@ api.get("/doctor/me", requireDoctor, getDoctorMe);
 // ผู้ป่วยในความดูแล (ดู controller/doctor-patients.ts)
 api.get("/doctor/patients", requireDoctor, getPatients);
 api.post("/doctor/patients", requireDoctor, postPatient);
+// ต้องอยู่ก่อน /doctor/patients/:id
+api.get("/doctor/patients/export", requireDoctor, getPatientsExport);
 api.get("/doctor/patients/:id", requireDoctor, requireOwnPatient, getPatient);
 // แก้ / ลบผู้ป่วยที่เพิ่มผิด ได้เฉพาะก่อนผู้ป่วยลงทะเบียน
 api.put("/doctor/patients/:id", requireDoctor, requireOwnPatient, putPatient);

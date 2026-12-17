@@ -15,6 +15,7 @@ import {
   updatePendingPatient,
 } from "../model/doctor-patient.js";
 import { getAttachmentKey, listMessages } from "../model/message.js";
+import { exportDoctorPatients } from "../model/export.js";
 import { getProfile, isPatientDisabled } from "../model/patient.js";
 import { listPrescriptions } from "../model/prescription.js";
 import { getPhotoKey, listReadings } from "../model/reading.js";
@@ -40,6 +41,14 @@ export const requireOwnPatient: RequestHandler = async (req, res, next) => {
 
 export const getPatients: RequestHandler = async (_req, res) => {
   res.json(await listDoctorPatients(res.locals.doctorId));
+};
+
+/**
+ * GET /doctor/patients/export · ข้อมูลผู้ป่วยทุกคน: ข้อมูลส่วนตัว ค่าน้ำตาล เกณฑ์ แผนการตรวจ คำสั่งยา
+ * ไม่มี OTP / แชท / ข้อมูลระบบ (ดู model/export.ts) · หน้าเว็บสร้างเป็นไฟล์ CSV เอง
+ */
+export const getPatientsExport: RequestHandler = async (_req, res) => {
+  res.json(await exportDoctorPatients(res.locals.doctorId));
 };
 
 /** POST /doctor/patients { hn, phone } · กติกาเดียวกับหน้า login ของผู้ป่วย (controller/auth.ts) */

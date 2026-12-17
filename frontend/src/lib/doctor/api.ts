@@ -3,7 +3,7 @@
  * The session is the doctor's own HttpOnly cookie; a 401 means it ended, so go back to the login page.
  */
 import { ApiError, request, type ApiMessage, type ApiReading, type Profile } from "../api";
-import type { TestType, Threshold } from "../glucose";
+import type { Meal, TestType, Threshold } from "../glucose";
 import { LOGIN_PAGE } from "./session";
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -90,6 +90,50 @@ export const putPatient = (id: string, hn: string, phone: string) => call<null>(
 export const deletePatient = (id: string) => call<null>("DELETE", `/patients/${id}`);
 export const putPatientDisabled = (id: string, disabled: boolean) =>
   call<null>("PUT", `/patients/${id}/disabled`, { disabled });
+/** Everything about the doctor's patients except OTP, chat and system data (backend model/export.ts). */
+export type ApiExport = {
+  patients: Profile[];
+  readings: {
+    patientId: string;
+    date: string;
+    meal: Meal;
+    testType: TestType;
+    /** "HH:mm" */
+    time: string;
+    value: number;
+    food: string | null;
+    note: string | null;
+    /** ISO timestamps */
+    createdAt: string;
+    updatedAt: string;
+  }[];
+  thresholds: {
+    patientId: string;
+    testType: TestType;
+    min: number;
+    max: number;
+    maxInclusive: boolean;
+    updatedAt: string;
+  }[];
+  testPlans: { patientId: string; effectiveFrom: string; rotation: TestType[] }[];
+  /** one row per insulin item */
+  prescriptions: {
+    patientId: string;
+    prescriptionId: string;
+    prescribedAt: string;
+    effectiveFrom: string;
+    doctor: string;
+    note: string | null;
+    insulin: string;
+    kind: string | null;
+    doseUnits: number;
+    injectTimeLabel: string;
+    injectTime: string | null;
+    injectSite: string | null;
+  }[];
+};
+
+export const getPatientsExport = () => call<ApiExport>("GET", "/patients/export");
 export const getPatient = (id: string) => call<ApiPatientDetail>("GET", `/patients/${id}`);
 /** Fields: subject, body, photo (JPEG, up to 4). */
 export const postReply = (id: string, form: FormData) => call<{ id: string }>("POST", `/patients/${id}/messages`, form);

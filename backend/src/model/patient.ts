@@ -65,6 +65,15 @@ export function linkLine(patientId: string, lineUserId: string) {
   });
 }
 
+/** ข้อมูลผู้ป่วยทุกคนของแพทย์ ใช้ export CSV ในหน้ารายชื่อผู้ป่วย · ใหม่สุดก่อน เหมือนหน้ารายชื่อ */
+export async function listDoctorProfiles(doctorId: string) {
+  const { rows } = await pool.query<PatientProfile>(
+    `SELECT ${PROFILE_COLUMNS} FROM patients WHERE doctor_id = $1 ORDER BY created_at DESC`,
+    [doctorId],
+  );
+  return rows;
+}
+
 export async function getProfile(id: string) {
   const { rows } = await pool.query<PatientProfile>(
     `SELECT ${PROFILE_COLUMNS} FROM patients WHERE id = $1`,
