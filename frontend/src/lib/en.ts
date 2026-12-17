@@ -228,6 +228,8 @@ export const EN: Record<string, string> = {
   "บันทึกค่า{meal}": "Record {meal}",
   "✓ บันทึกครบทุกมื้อแล้ว": "✓ All meals recorded",
   การแจ้งเตือน: "Notifications",
+  "การแจ้งเตือน ({count} รายการใหม่)": "Notifications ({count} new)",
+  ยังไม่มีการแจ้งเตือน: "No notifications yet",
   คุณหมอตอบกลับแล้ว: "Your doctor replied",
   คำสั่งยาใหม่จากคุณหมอ: "New prescription",
   "ลืมกรอกค่ามื้อ{meal}": "Missed reading: {meal}",

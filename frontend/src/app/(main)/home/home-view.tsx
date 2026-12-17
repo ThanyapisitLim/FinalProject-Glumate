@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { use, type ReactNode } from "react";
+import { use } from "react";
 import { browser } from "react-dom";
 import {
   AlertIcon,
@@ -45,6 +45,7 @@ import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { useMedsSeen } from "@/lib/use-storage";
 import { t } from "@/lib/i18n";
+import { NotificationBell, NotificationRow, type NotifItem } from "./notifications";
 
 /** How far back to look for forgotten entries, and how many to list. */
 const MISSED_LOOKBACK_DAYS = 7;
@@ -131,6 +132,7 @@ export function HomeView() {
       subtitle: `${formatDayLabel(date, now)} · ${t("{time} น.", { time: dueTime(m.meal, m.testType) })}`,
       href: `/record?date=${m.date}&meal=${m.meal}&type=${m.testType}`,
       unread: false,
+      todo: true,
     });
   }
 
@@ -146,14 +148,17 @@ export function HomeView() {
           <h1 className="min-w-0 truncate text-[24px] font-bold text-on-primary md:text-[30px]">
             {patient.firstName ? t("สวัสดี คุณ{name}", { name: patient.firstName }) : t("สวัสดีค่ะ")}
           </h1>
-          {/* With the sidebar, "ตั้งค่า" is always in view and has this link */}
-          <Link
-            href="/register"
-            aria-label={t("ข้อมูลผู้ป่วย")}
-            className="grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-accent shadow-card transition hover:text-accent-hover md:size-[52px] lg:hidden"
-          >
-            <UserIcon size={22} />
-          </Link>
+          <div className="flex shrink-0 items-center gap-2.5 md:gap-3">
+            <NotificationBell items={notifications} />
+            {/* With the sidebar, "ตั้งค่า" is always in view and has this link */}
+            <Link
+              href="/register"
+              aria-label={t("ข้อมูลผู้ป่วย")}
+              className="grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-accent shadow-card transition hover:text-accent-hover md:size-[52px] lg:hidden"
+            >
+              <UserIcon size={22} />
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -327,47 +332,5 @@ function SlotTile({ meal, state }: { meal: Meal; state: SlotState }) {
         {state.time}
       </span>
     </div>
-  );
-}
-
-type NotifItem = {
-  id: string;
-  icon: ReactNode;
-  tile: string;
-  title: string;
-  subtitle: string;
-  href: string;
-  unread: boolean;
-};
-
-function NotificationRow({ n }: { n: NotifItem }) {
-  return (
-    <Link
-      href={n.href}
-      className="flex min-h-[70px] items-center gap-4 px-4 py-3 transition hover:bg-tint-1/60 md:min-h-[82px] md:px-6"
-    >
-      <span
-        className={cx(
-          "grid size-10 shrink-0 place-items-center rounded-xl md:size-12 md:rounded-[14px]",
-          n.tile,
-        )}
-      >
-        {n.icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] font-bold text-ink md:text-[17px]">
-          {n.title}
-        </span>
-        <span className="mt-0.5 block text-[14px] text-muted md:text-[15px]">
-          {n.subtitle}
-        </span>
-      </span>
-      {n.unread ? (
-        <span
-          className="size-2.5 shrink-0 rounded-full bg-accent"
-          aria-label={t("ยังไม่ได้อ่าน")}
-        />
-      ) : null}
-    </Link>
   );
 }
