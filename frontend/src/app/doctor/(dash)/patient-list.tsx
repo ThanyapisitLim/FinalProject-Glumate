@@ -38,6 +38,7 @@ const COLUMNS: Column[] = [
   { key: "followUp", label: "ติดตามล่าสุด", value: (p) => p.lastFollowUp },
   { key: "lastReading", label: "ส่ง glucose ล่าสุด", value: (p) => p.lastReadingDate },
   { key: "unread", label: "ข้อความที่ค้าง", value: (p) => p.unread, firstDir: -1 },
+  { key: "status", label: "สถานะ", value: (p) => (p.disabled ? "ปิดใช้งาน" : "ใช้งาน") },
 ];
 
 /** null = not sorted: the list keeps its normal order */
@@ -108,7 +109,7 @@ export function PatientList() {
       </div>
 
       <div className="mt-4 overflow-x-auto rounded-[22px] bg-surface shadow-card">
-        <table className="w-full min-w-[880px] border-collapse text-left">
+        <table className="w-full min-w-[960px] border-collapse text-left">
           <thead>
             <tr className="border-b border-divider bg-tint-1/60 text-[14px] text-muted">
               {COLUMNS.map((c) => {
@@ -158,11 +159,29 @@ export function PatientList() {
   );
 }
 
+/** Disabled patients (changed on the patient's settings page): the whole row in grey. */
+const DISABLED_ROW = "bg-tint-1/40 [&>td]:opacity-60 [&>td]:grayscale";
+
+/** Read only here; the switch is on the patient's ตั้งค่าผู้ป่วย page. */
+function StatusPill({ disabled }: { disabled: boolean }) {
+  return disabled ? (
+    <Pill className="bg-tint-2 text-muted">ปิดใช้งาน</Pill>
+  ) : (
+    <Pill className="bg-ok-bg text-ok">ใช้งาน</Pill>
+  );
+}
+
 /** Added by the clinic; nothing to show until the patient signs in and registers. */
 function InvitedRow({ patient: p, highlight }: { patient: PatientRow; highlight: boolean }) {
   const dash = <span className="text-muted">–</span>;
   return (
-    <tr className={cx("border-b border-divider text-[16px] last:border-0", highlight && "bg-ok-bg/50")}>
+    <tr
+      className={cx(
+        "border-b border-divider text-[16px] last:border-0",
+        highlight && "bg-ok-bg/50",
+        p.disabled && DISABLED_ROW,
+      )}
+    >
       <td className="px-4 py-5 pl-6 text-muted tabular-nums">{p.hn}</td>
       <td className="px-4 py-5">
         <Pill className="bg-notice-bg text-notice">รอผู้ป่วยลงทะเบียน</Pill>
@@ -173,6 +192,9 @@ function InvitedRow({ patient: p, highlight }: { patient: PatientRow; highlight:
       <td className="px-4 py-5">{dash}</td>
       <td className="px-4 py-5 text-muted">ยังไม่เคยส่ง</td>
       <td className="px-4 py-5">{dash}</td>
+      <td className="px-4 py-5">
+        <StatusPill disabled={p.disabled} />
+      </td>
       <td className="pr-4 text-right">
         <EditPatientButton patient={p} />
       </td>
@@ -191,7 +213,7 @@ function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOp
       onClick={onOpen}
       className={cx(
         "cursor-pointer border-b border-divider text-[16px] last:border-0 hover:bg-tint-1/50",
-        p.disabled && "bg-tint-1/40",
+        p.disabled && DISABLED_ROW,
       )}
     >
       <td className="px-4 py-5 pl-6 text-muted tabular-nums">{p.hn}</td>
@@ -199,7 +221,6 @@ function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOp
         <Link href={href} onClick={(e) => e.stopPropagation()} className="font-bold whitespace-nowrap text-ink hover:text-accent">
           {fullName(p)}
         </Link>
-        {p.disabled ? <Pill className="ml-2 bg-tint-2 text-muted">ปิดใช้งาน</Pill> : null}
       </td>
       <td className="px-4 py-5 whitespace-nowrap">{ga ? `${ga} สัปดาห์` : dash}</td>
       <td className="px-4 py-5">{p.diabetesType ? <DiabetesChip type={p.diabetesType} /> : dash}</td>
@@ -221,6 +242,9 @@ function Row({ patient: p, now, onOpen }: { patient: PatientRow; now: Date; onOp
         ) : (
           <span className="text-muted">–</span>
         )}
+      </td>
+      <td className="px-4 py-5">
+        <StatusPill disabled={p.disabled} />
       </td>
       <td className="pr-4 text-muted">
         <ChevronRightIcon size={22} />
