@@ -49,6 +49,7 @@ erDiagram
         diabetes_type diabetes_type "gdm_a1|gdm_a2|type1|type2"
         date diagnosed_at
         text_arr comorbidities "text[]"
+        varchar comorbidity_other "ระบุเมื่อเลือก other"
         text drug_allergies
         text_arr treatment_plans "text[]"
         timestamptz consent_at "PDPA"

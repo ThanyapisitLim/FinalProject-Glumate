@@ -39,8 +39,13 @@ function choices(v: unknown, allowed: string[], label: string) {
 export function parseProfileInput(body: unknown): ProfileInput {
   const b = (body ?? {}) as Record<string, unknown>;
   if (b.consent !== true) throw new HttpError(400, "กรุณายินยอมให้ทีมแพทย์ดูข้อมูลก่อนบันทึก");
-  if (!isBlank(b.diabetesType) && !DIABETES_TYPES.includes(b.diabetesType as string)) {
-    throw invalid("ประเภทของเบาหวาน");
+  if (isBlank(b.diabetesType)) throw new HttpError(400, "กรุณาเลือกประเภทของเบาหวาน");
+  if (!DIABETES_TYPES.includes(b.diabetesType as string)) throw invalid("ประเภทของเบาหวาน");
+  const comorbidities = choices(b.comorbidities, COMORBIDITIES, "โรคร่วม");
+  // เก็บเฉพาะเมื่อเลือก "อื่น ๆ" และต้องระบุว่าเป็นโรคอะไร
+  const comorbidityOther = comorbidities.includes("other") ? text(b.comorbidityOther, "โรคร่วมอื่น ๆ", 200) : null;
+  if (comorbidities.includes("other") && !comorbidityOther) {
+    throw new HttpError(400, "กรุณาระบุโรคร่วมอื่น ๆ");
   }
   return {
     firstName: text(b.firstName, "ชื่อ", 100),
@@ -50,9 +55,10 @@ export function parseProfileInput(body: unknown): ProfileInput {
     heightCm: measure(b.heightCm, "ส่วนสูง"),
     // ตั้งครรภ์ 280 วัน เผื่อ 1 สัปดาห์ · ย้อนหลังได้ 1 ปีเพื่อให้แก้โปรไฟล์หลังคลอดได้
     edd: date(b.edd, "กำหนดคลอด", bangkokDate(-365), bangkokDate(287)),
-    diabetesType: isBlank(b.diabetesType) ? null : (b.diabetesType as string),
+    diabetesType: b.diabetesType as string,
     diagnosedAt: date(b.diagnosedAt, "วันที่วินิจฉัย", "1900-01-01", bangkokDate()),
-    comorbidities: choices(b.comorbidities, COMORBIDITIES, "โรคร่วม"),
+    comorbidities,
+    comorbidityOther,
     drugAllergies: text(b.drugAllergies, "ประวัติการแพ้ยา", 2000),
     treatmentPlans: choices(b.treatmentPlans, TREATMENT_PLANS, "แผนการรักษา"),
   };

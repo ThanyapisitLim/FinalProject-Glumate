@@ -103,6 +103,7 @@ export type DoctorPatient = {
   prepregWeightKg: number | null;
   heightCm: number | null;
   comorbidities: Comorbidity[];
+  comorbidityOther: string | null;
   drugAllergies: string | null;
   treatmentPlans: TreatmentPlan[];
   /** ISO timestamps; null = not yet */
@@ -177,6 +178,7 @@ function toDetail(d: ApiPatientDetail): DoctorPatient {
     prepregWeightKg: p.prepregWeightKg,
     heightCm: p.heightCm,
     comorbidities: p.comorbidities,
+    comorbidityOther: p.comorbidityOther,
     drugAllergies: p.drugAllergies,
     treatmentPlans: p.treatmentPlans,
     consentAt: p.consentAt,

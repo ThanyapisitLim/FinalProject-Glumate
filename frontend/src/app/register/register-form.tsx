@@ -62,6 +62,7 @@ function initialState(existing: Patient | null, now: Date): FormState {
     diabetesType: existing?.diabetesType ?? null,
     diagnosedAt: existing?.diagnosedAt ?? "",
     comorbidities: existing?.comorbidities ?? [],
+    comorbidityOther: existing?.comorbidityOther ?? "",
     drugAllergies: existing?.drugAllergies ?? "",
     treatmentPlans: existing?.treatmentPlans ?? [],
     consent: Boolean(existing?.consentAt),
@@ -74,8 +75,11 @@ function toggle<T>(list: T[], value: T) {
     : [...list, value];
 }
 
-/** Form → API shape. Throws a message for the patient when a date is incomplete or impossible. */
+/** Form → API shape. Throws a message for the patient when a required field is missing or a date is incomplete or impossible. */
 function toProfileInput(form: FormState, initial: FormState, now: Date): ProfileInput {
+  if (!form.diabetesType) throw new ApiError(0, t("กรุณาเลือกประเภทของเบาหวาน"));
+  const hasOther = form.comorbidities.includes("other");
+  if (hasOther && !form.comorbidityOther.trim()) throw new ApiError(0, t("กรุณาระบุโรคร่วมอื่น ๆ"));
   const isoDate = (value: string, label: string) => {
     if (!value) return null;
     const d = parseDateInput(value);
@@ -99,6 +103,7 @@ function toProfileInput(form: FormState, initial: FormState, now: Date): Profile
     diabetesType: form.diabetesType,
     diagnosedAt: isoDate(form.diagnosedAt, t("วันที่ได้รับการวินิจฉัย")),
     comorbidities: form.comorbidities,
+    comorbidityOther: hasOther ? form.comorbidityOther.trim() : null,
     drugAllergies: form.drugAllergies.trim() || null,
     treatmentPlans: form.treatmentPlans,
   };
@@ -176,7 +181,7 @@ export function RegisterForm() {
           </h1>
         </div>
         <p className="mx-auto mt-0.5 max-w-[800px] pl-1 text-[14px] text-muted md:pl-12">
-          {t("ไม่แน่ใจช่องไหน เว้นว่างได้")}
+          {t("ไม่แน่ใจช่องไหน เว้นว่างได้ ยกเว้นช่องที่มี *")}
         </p>
       </header>
 
@@ -299,19 +304,14 @@ export function RegisterForm() {
         <Section n={3} title={t("ข้อมูลเบาหวานและการรักษา")}>
           <fieldset>
             <legend className="mb-2 text-[14px] font-semibold text-ink">
-              {t("ประเภทของเบาหวาน")}
+              {t("ประเภทของเบาหวาน")} <Required />
             </legend>
-            <div role="radiogroup" className="grid gap-2.5 md:grid-cols-2">
+            <div role="radiogroup" aria-required="true" className="grid gap-2.5 md:grid-cols-2">
               {DIABETES_TYPES.map((option) => (
                 <ChoiceButton
                   key={option.value}
                   selected={form.diabetesType === option.value}
-                  onClick={() =>
-                    set(
-                      "diabetesType",
-                      form.diabetesType === option.value ? null : option.value,
-                    )
-                  }
+                  onClick={() => set("diabetesType", option.value)}
                   className="w-full text-left"
                 >
                   {option.label}
@@ -349,6 +349,21 @@ export function RegisterForm() {
                 </ChoiceButton>
               ))}
             </div>
+            {form.comorbidities.includes("other") ? (
+              <div className="mt-3">
+                <Label htmlFor="comorbidityOther">
+                  {t("ระบุโรคร่วมอื่น ๆ")} <Required />
+                </Label>
+                <TextInput
+                  id="comorbidityOther"
+                  required
+                  maxLength={200}
+                  placeholder={t("เช่น โรคหอบหืด")}
+                  value={form.comorbidityOther}
+                  onChange={(e) => set("comorbidityOther", e.target.value)}
+                />
+              </div>
+            ) : null}
           </fieldset>
           <div>
             <Label htmlFor="allergies">{t("ประวัติการแพ้ยา")}</Label>
@@ -405,6 +420,14 @@ export function RegisterForm() {
         <SignOutButton className="mx-auto w-full max-w-[800px] px-4 pb-[calc(24px+env(safe-area-inset-bottom))] md:px-8" />
       )}
     </form>
+  );
+}
+
+function Required() {
+  return (
+    <span aria-hidden className="text-[#E0242F]">
+      *
+    </span>
   );
 }
 

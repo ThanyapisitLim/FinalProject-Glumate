@@ -46,10 +46,20 @@ export type Patient = {
   /** dd/mm/yyyy (B.E.) */
   diagnosedAt: string;
   comorbidities: Comorbidity[];
+  /** What "other" is, typed by the patient */
+  comorbidityOther: string;
   drugAllergies: string;
   treatmentPlans: TreatmentPlan[];
   consentAt: string | null;
 };
+
+/** Comorbidity labels, with what the patient typed for "other" (e.g. "อื่น ๆ: หอบหืด"). */
+export function comorbidityLabels(values: readonly string[], other: string | null) {
+  return values.map((v) => {
+    const label = COMORBIDITIES.find((o) => o.value === v)?.label ?? v;
+    return v === "other" && other ? `${label}: ${other}` : label;
+  });
+}
 
 /** Current gestational age, advanced from when it was recorded. */
 export function currentGestationalAge(

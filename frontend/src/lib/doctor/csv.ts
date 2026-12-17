@@ -5,7 +5,7 @@
  */
 import type { Profile } from "../api";
 import { ageInYears, calcBmi, formatPhone, fromIsoDate, toIsoDate } from "../format";
-import { COMORBIDITIES, TREATMENT_PLANS } from "../patient";
+import { TREATMENT_PLANS, comorbidityLabels } from "../patient";
 import { zip } from "../zip";
 import type { ApiExport } from "./api";
 import { DIABETES_CHIP, MEAL_LABEL, TYPE_LABEL, gaText } from "./derive";
@@ -66,7 +66,7 @@ export function patientsZip(data: ApiExport, patients: Profile[], now: Date) {
     ["อายุครรภ์ (สัปดาห์+วัน)", (p) => gaText(p.edd, now)],
     ["ประเภทเบาหวาน", (p) => (p.diabetesType ? DIABETES_CHIP[p.diabetesType].label : null)],
     ["วันที่วินิจฉัย", (p) => p.diagnosedAt],
-    ["โรคร่วม", (p) => labels(p.comorbidities, COMORBIDITIES)],
+    ["โรคร่วม", (p) => (p.comorbidities.length ? comorbidityLabels(p.comorbidities, p.comorbidityOther).join(", ") : null)],
     ["แพ้ยา", (p) => p.drugAllergies],
     ["แผนการรักษา", (p) => labels(p.treatmentPlans, TREATMENT_PLANS)],
   ];

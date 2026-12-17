@@ -39,6 +39,7 @@ CREATE TABLE patients (
   diabetes_type     diabetes_type,
   diagnosed_at      date,
   comorbidities     text[]      NOT NULL DEFAULT '{}',
+  comorbidity_other varchar(200), -- ระบุเมื่อเลือกโรคร่วม "อื่น ๆ"
   drug_allergies    text,
   treatment_plans   text[]      NOT NULL DEFAULT '{}',
   consent_at        timestamptz,

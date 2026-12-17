@@ -5,7 +5,7 @@ import { PatientNotFound, usePatientParam } from "@/components/doctor/patient-si
 import { Card, PageTitle, Pill } from "@/components/doctor/ui";
 import { DIABETES_CHIP, ageOf, bmiOf, fullName, gaText } from "@/lib/doctor/derive";
 import { formatDateYear, formatPhone, fromIsoDate } from "@/lib/format";
-import { COMORBIDITIES, TREATMENT_PLANS } from "@/lib/patient";
+import { TREATMENT_PLANS, comorbidityLabels } from "@/lib/patient";
 import { useNow } from "@/lib/use-now";
 
 const dash = <span className="text-muted">–</span>;
@@ -48,7 +48,9 @@ export function InfoView({ params }: { params: Promise<{ id: string }> }) {
         <Section title="เบาหวานและการรักษา">
           <Item label="ประเภทเบาหวาน">{p.diabetesType ? DIABETES_CHIP[p.diabetesType].label : dash}</Item>
           <Item label="วันที่วินิจฉัย">{date(p.diagnosedAt)}</Item>
-          <Item label="โรคร่วม">{labels(p.comorbidities, COMORBIDITIES)}</Item>
+          <Item label="โรคร่วม">
+            {p.comorbidities.length ? comorbidityLabels(p.comorbidities, p.comorbidityOther).join(", ") : dash}
+          </Item>
           <Item label="แพ้ยา">{p.drugAllergies || dash}</Item>
           <Item label="แผนการรักษา">{labels(p.treatmentPlans, TREATMENT_PLANS)}</Item>
         </Section>

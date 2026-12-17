@@ -20,6 +20,8 @@ export type ProfileInput = {
   diabetesType: DiabetesType | null;
   diagnosedAt: string | null;
   comorbidities: Comorbidity[];
+  /** set only when comorbidities has "other" */
+  comorbidityOther: string | null;
   drugAllergies: string | null;
   treatmentPlans: TreatmentPlan[];
 };
@@ -202,6 +204,7 @@ export function toPatient(p: ProfileInput & Pick<Profile, "hn" | "consentAt">, n
     diabetesType: p.diabetesType,
     diagnosedAt: toDateInput(p.diagnosedAt),
     comorbidities: p.comorbidities,
+    comorbidityOther: p.comorbidityOther ?? "",
     drugAllergies: p.drugAllergies ?? "",
     treatmentPlans: p.treatmentPlans,
     consentAt: p.consentAt,

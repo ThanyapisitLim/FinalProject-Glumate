@@ -12,6 +12,8 @@ export type ProfileInput = {
   diabetesType: string | null;
   diagnosedAt: string | null;
   comorbidities: string[];
+  /** ระบุเมื่อเลือก "other" ใน comorbidities */
+  comorbidityOther: string | null;
   drugAllergies: string | null;
   treatmentPlans: string[];
 };
@@ -32,7 +34,7 @@ const PROFILE_COLUMNS = `
   first_name AS "firstName", last_name AS "lastName", birth_date AS "birthDate",
   prepreg_weight_kg::float8 AS "prepregWeightKg", height_cm::float8 AS "heightCm", edd,
   diabetes_type AS "diabetesType", diagnosed_at AS "diagnosedAt", comorbidities,
-  drug_allergies AS "drugAllergies", treatment_plans AS "treatmentPlans",
+  comorbidity_other AS "comorbidityOther", drug_allergies AS "drugAllergies", treatment_plans AS "treatmentPlans",
   consent_at AS "consentAt", registered_at AS "registeredAt", line_linked_at AS "lineLinkedAt"`;
 
 export async function findPatientByLogin(hn: string, phone: string) {
@@ -90,13 +92,14 @@ export function saveProfile(id: string, p: ProfileInput) {
       `UPDATE patients SET
          first_name = $2, last_name = $3, birth_date = $4, prepreg_weight_kg = $5, height_cm = $6,
          edd = $7, diabetes_type = $8, diagnosed_at = $9, comorbidities = $10,
-         drug_allergies = $11, treatment_plans = $12,
+         drug_allergies = $11, treatment_plans = $12, comorbidity_other = $13,
          consent_at = COALESCE(consent_at, now()), registered_at = COALESCE(registered_at, now())
        WHERE id = $1
        RETURNING ${PROFILE_COLUMNS}`,
       [
         id, p.firstName, p.lastName, p.birthDate, p.prepregWeightKg, p.heightCm,
         p.edd, p.diabetesType, p.diagnosedAt, p.comorbidities, p.drugAllergies, p.treatmentPlans,
+        p.comorbidityOther,
       ],
     );
     if (!rows[0]) return null;
