@@ -117,7 +117,7 @@ export function SettingsPage({ title, children }: { title: string; children: Rea
 /** Long-form text block for guides and policies. */
 export function Prose({ children }: { children: ReactNode }) {
   return (
-    <div className="space-y-3 rounded-[22px] bg-surface p-5 text-[16px] leading-relaxed text-body shadow-card md:rounded-[24px] md:p-6 [&_h2]:pt-2 [&_h2]:text-[18px] [&_h2]:font-bold [&_h2]:text-ink [&_li]:ml-5 [&_ol]:list-decimal [&_ol]:space-y-1 [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-1">
+    <div className="space-y-3 rounded-[22px] bg-surface p-5 text-[16px] leading-relaxed text-body shadow-card md:rounded-[24px] md:p-6 [&_h2]:pt-2 [&_h2]:text-[18px] [&_h2]:font-bold [&_h2]:text-ink [&_h3]:font-bold [&_h3]:text-ink [&_li]:ml-5 [&_ol]:list-decimal [&_ol]:space-y-1 [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-1">
       {children}
     </div>
   );

@@ -15,7 +15,7 @@ export function DocView({ title, doc, draft, children }: { title: string; doc: D
       <Prose>
         {doc[lang].map((s, i) => (
           <div key={i} className="space-y-2">
-            {s.title ? <h2>{s.title}</h2> : null}
+            {s.title ? s.sub ? <h3>{s.title}</h3> : <h2>{s.title}</h2> : null}
             {s.body?.map((p) => <p key={p}>{p}</p>)}
             {s.list ? (
               <ul>
