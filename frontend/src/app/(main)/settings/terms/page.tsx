@@ -9,7 +9,7 @@ export default function Page() {
   return (
     <main className="flex flex-1 flex-col animate-page-in">
       <Suspense fallback={null}>
-        <DocView title="ข้อกำหนดการใช้งาน" doc={TERMS} draft />
+        <DocView title="ข้อกำหนดการใช้งาน" doc={TERMS} />
       </Suspense>
     </main>
   );

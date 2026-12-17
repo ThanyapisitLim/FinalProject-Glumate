@@ -1,7 +1,8 @@
 /**
  * Long texts for the pages inside settings, in both languages (too long for lib/en.ts).
- * Guide and FAQ describe how the app works. Privacy and terms are DRAFTS: the hospital's legal and
- * clinical teams must write or approve the final wording before real patients use the app.
+ * Guide and FAQ describe how the app works. Terms are the project's participant information sheet.
+ * Privacy is a DRAFT: the hospital's legal and clinical teams must write or approve the final wording
+ * before real patients use the app.
  */
 /** `sub`: the title is a numbered step under the section before it (a smaller heading). */
 export type Section = { title?: string; sub?: boolean; body?: string[]; list?: string[] };
