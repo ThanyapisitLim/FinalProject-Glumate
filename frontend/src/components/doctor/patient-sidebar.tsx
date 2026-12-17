@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { use } from "react";
+import { use, useState } from "react";
 import { browser } from "react-dom";
 import { useNow } from "@/lib/use-now";
 import { usePatient, type DoctorPatient } from "@/lib/doctor/data";
@@ -12,11 +12,13 @@ import {
   ChartIcon,
   ChatIcon,
   ChevronLeftIcon,
+  ChevronRightIcon,
   DashboardIcon,
   GridIcon,
+  SettingsIcon,
   SyringeIcon,
 } from "../icons";
-import { Avatar, CountBadge } from "./ui";
+import { Avatar, CountBadge, Pill } from "./ui";
 
 const SECTIONS = [
   { path: "", label: "ภาพรวม", Icon: DashboardIcon },
@@ -25,6 +27,15 @@ const SECTIONS = [
   { path: "/chat", label: "สนทนา", Icon: ChatIcon },
   { path: "/meds", label: "ประวัติยา", Icon: SyringeIcon },
 ] as const;
+
+/** Sub-menu of "ตั้งค่า" */
+const SETTINGS = [
+  { path: "/settings/info", label: "ข้อมูลผู้ป่วย" },
+  { path: "/settings/account", label: "ตั้งค่าผู้ป่วย" },
+] as const;
+
+const navItem = "flex h-12 shrink-0 items-center gap-3 rounded-[14px] px-4 text-[16px] whitespace-nowrap transition";
+const navState = (active: boolean) => (active ? "bg-tint-3 font-bold text-accent" : "text-body hover:bg-tint-1");
 
 /** Loads the patient in the URL (suspends). null = not found or not this doctor's patient. */
 export function usePatientParam(params: Promise<{ id: string }>) {
@@ -66,10 +77,7 @@ export function PatientSidebar({ params }: { params: Promise<{ id: string }> }) 
                 key={sub}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={cx(
-                  "flex h-12 shrink-0 items-center gap-3 rounded-[14px] px-4 text-[16px] whitespace-nowrap transition",
-                  active ? "bg-tint-3 font-bold text-accent" : "text-body hover:bg-tint-1",
-                )}
+                className={cx(navItem, navState(active))}
               >
                 <Icon size={22} />
                 <span className="flex-1">{label}</span>
@@ -77,9 +85,50 @@ export function PatientSidebar({ params }: { params: Promise<{ id: string }> }) 
               </Link>
             );
           })}
+          <SettingsMenu base={`/doctor/patients/${patient.id}`} path={path} />
         </nav>
       </div>
     </aside>
+  );
+}
+
+/** "ตั้งค่า" opens its sub-menu; it stays open while one of its pages is showing. */
+function SettingsMenu({ base, path }: { base: string; path: string }) {
+  const inSettings = path.startsWith(`${base}/settings`);
+  const [open, setOpen] = useState(inSettings);
+  const expanded = open || inSettings;
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="patient-settings-menu"
+        onClick={() => setOpen(!expanded)}
+        className={cx(navItem, inSettings ? "font-bold text-accent hover:bg-tint-1" : "text-body hover:bg-tint-1")}
+      >
+        <SettingsIcon size={22} />
+        <span className="flex-1 text-left">ตั้งค่า</span>
+        <ChevronRightIcon size={18} className={cx("shrink-0 transition-transform", expanded && "rotate-90")} />
+      </button>
+      {expanded ? (
+        <div id="patient-settings-menu" className="flex shrink-0 gap-1 lg:flex-col lg:pl-6">
+          {SETTINGS.map(({ path: sub, label }) => {
+            const href = `${base}${sub}`;
+            const active = path === href;
+            return (
+              <Link
+                key={sub}
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={cx(navItem, "h-11 text-[15px]", navState(active))}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -106,6 +155,7 @@ function PatientCard({ patient }: { patient: DoctorPatient }) {
           HN {patient.hn}
           {age !== null ? ` · ${age} ปี` : ""}
         </p>
+        {patient.disabled ? <Pill className="mt-1 bg-tint-2 text-muted">ปิดใช้งาน</Pill> : null}
       </div>
     </div>
   );

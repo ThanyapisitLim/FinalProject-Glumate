@@ -15,7 +15,7 @@ import {
   updatePendingPatient,
 } from "../model/doctor-patient.js";
 import { getAttachmentKey, listMessages } from "../model/message.js";
-import { getProfile } from "../model/patient.js";
+import { getProfile, isPatientDisabled } from "../model/patient.js";
 import { listPrescriptions } from "../model/prescription.js";
 import { listReadings } from "../model/reading.js";
 import { getTestPlans, getThresholds } from "../model/test-plan.js";
@@ -84,8 +84,9 @@ export const putPatientDisabled: RequestHandler = async (req, res) => {
 /** ทุกอย่างของผู้ป่วย 1 คนที่หน้า dashboard ใช้ ในคำขอเดียว */
 export const getPatient: RequestHandler = async (_req, res) => {
   const id: string = res.locals.patientId;
-  const [profile, plans, thresholds, readings, prescriptions, chat] = await Promise.all([
+  const [profile, disabled, plans, thresholds, readings, prescriptions, chat] = await Promise.all([
     getProfile(id),
+    isPatientDisabled(id),
     getTestPlans(id),
     getThresholds(id),
     listReadings(id),
@@ -93,7 +94,7 @@ export const getPatient: RequestHandler = async (_req, res) => {
     listMessages(id),
   ]);
   if (!profile) throw notFound();
-  res.json({ profile, plans, thresholds, readings, prescriptions, messages: chat.messages });
+  res.json({ profile, disabled: disabled === true, plans, thresholds, readings, prescriptions, messages: chat.messages });
 };
 
 export const postDoctorMessage: RequestHandler = async (req, res) => {

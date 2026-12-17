@@ -59,6 +59,8 @@ export type ApiPrescription = {
 
 export type ApiPatientDetail = {
   profile: Profile;
+  /** patients.disabled: the doctor turned this patient off */
+  disabled: boolean;
   plans: { effectiveFrom: string; rotation: TestType[] }[];
   thresholds: Record<TestType, Threshold>;
   readings: ApiReading[];

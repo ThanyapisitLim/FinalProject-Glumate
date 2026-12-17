@@ -9,7 +9,7 @@ import { ApiError, type ApiMessage } from "../api";
 import type { TestType, Threshold } from "../glucose";
 import { dataUrlToBlob } from "../image";
 import type { Logbook, Reading } from "../logbook";
-import type { DiabetesType } from "../patient";
+import type { Comorbidity, DiabetesType, TreatmentPlan } from "../patient";
 import {
   attachmentUrl,
   getLinkRequests,
@@ -101,8 +101,16 @@ export type DoctorPatient = {
   diabetesType: DiabetesType | null;
   prepregWeightKg: number | null;
   heightCm: number | null;
+  comorbidities: Comorbidity[];
+  drugAllergies: string | null;
+  treatmentPlans: TreatmentPlan[];
+  /** ISO timestamps; null = not yet */
+  consentAt: string | null;
+  lineLinkedAt: string | null;
   /** ISO timestamp; null = hasn't registered in the app yet */
   registeredAt: string | null;
+  /** turned off by the doctor (patients.disabled): can't sign in */
+  disabled: boolean;
   /** Same shape as the patient app's logbook, so the table follows the same rules (lib/schedule.ts). */
   book: Logbook;
   thresholds: Record<TestType, Threshold>;
@@ -167,7 +175,13 @@ function toDetail(d: ApiPatientDetail): DoctorPatient {
     diabetesType: p.diabetesType,
     prepregWeightKg: p.prepregWeightKg,
     heightCm: p.heightCm,
+    comorbidities: p.comorbidities,
+    drugAllergies: p.drugAllergies,
+    treatmentPlans: p.treatmentPlans,
+    consentAt: p.consentAt,
+    lineLinkedAt: p.lineLinkedAt,
     registeredAt: p.registeredAt,
+    disabled: d.disabled,
     book: { plans: d.plans, thresholds: d.thresholds, readings, registeredAt: p.registeredAt },
     thresholds: d.thresholds,
     readings,
@@ -330,7 +344,7 @@ export async function removePatient(id: string) {
 /** Turn a patient off or back on; saved as patients.disabled (true / false). */
 export async function setPatientDisabled(id: string, disabled: boolean) {
   await putPatientDisabled(id, disabled);
-  await patients.refresh();
+  await Promise.all([patients.refresh(), details.get(id)?.refresh()]);
 }
 
 /** Same form as the patient's "ข้อความใหม่": subject, message, up to 4 JPEG photos (data URLs). */
