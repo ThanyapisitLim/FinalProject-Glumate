@@ -17,7 +17,7 @@ const csp = [
   `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"}`,
   "style-src 'self' 'unsafe-inline'",
   // data:/blob: = รูปที่เพิ่งถ่ายก่อนอัปโหลด · line-scdn = รูปโปรไฟล์ LINE
-  "img-src 'self' data: blob: https://profile.line-scdn.net https://obs.line-scdn.net",
+  "img-src 'self' data: blob: https://profile.line-scdn.net https://sprofile.line-scdn.net https://obs.line-scdn.net",
   "font-src 'self'",
   `connect-src 'self'${production ? "" : " ws: wss:"}`,
   "object-src 'none'",
