@@ -51,7 +51,9 @@ function PatientDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    dialog.current?.showModal();
+    const d = dialog.current;
+    // React runs this twice in development; a second showModal() on an open dialog throws in some browsers (Safari).
+    if (d && !d.open) d.showModal();
   }, []);
   const editing = !!patient;
   const [hn, setHn] = useState(patient?.hn ?? "");
