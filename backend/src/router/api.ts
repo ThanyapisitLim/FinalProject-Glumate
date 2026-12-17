@@ -11,6 +11,7 @@ import {
 import {
   getPatient,
   getPatientAttachment,
+  getPatientReadingPhoto,
   deletePatient,
   getPatients,
   postDoctorMessage,
@@ -96,6 +97,7 @@ api.post(
 );
 api.put("/doctor/patients/:id/messages/read", requireDoctor, requireOwnPatient, putPatientMessagesRead);
 api.get("/doctor/patients/:id/attachments/:attachmentId", requireDoctor, requireOwnPatient, getPatientAttachment);
+api.get("/doctor/patients/:id/readings/:readingId/photo", requireDoctor, requireOwnPatient, getPatientReadingPhoto);
 api.post("/doctor/patients/:id/prescriptions", requireDoctor, requireOwnPatient, postPrescription);
 api.get("/doctor/link-requests", requireDoctor, getLinkRequests);
 api.delete("/doctor/patients/:id/line", requireDoctor, deletePatientLine);

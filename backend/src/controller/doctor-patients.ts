@@ -17,12 +17,12 @@ import {
 import { getAttachmentKey, listMessages } from "../model/message.js";
 import { getProfile, isPatientDisabled } from "../model/patient.js";
 import { listPrescriptions } from "../model/prescription.js";
-import { listReadings } from "../model/reading.js";
+import { getPhotoKey, listReadings } from "../model/reading.js";
 import { getTestPlans, getThresholds } from "../model/test-plan.js";
 import { bangkokDate } from "../utils/dates.js";
 import { HttpError } from "../utils/http-error.js";
 import { parseMessageForm } from "../utils/message-input.js";
-import { chatPhotos } from "../utils/photo-storage.js";
+import { chatPhotos, foodPhotos } from "../utils/photo-storage.js";
 import { parsePrescriptionInput } from "../utils/prescription-input.js";
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -123,6 +123,18 @@ export const getPatientAttachment: RequestHandler = async (req, res) => {
       : undefined;
   if (!key) throw notFound();
   const jpeg = await chatPhotos.get(key);
+  res.set("X-Content-Type-Options", "nosniff").set("Cache-Control", "private, max-age=86400").type("image/jpeg").send(jpeg);
+};
+
+/** รูปอาหารที่ผู้ป่วยแนบกับค่าน้ำตาล (เหมือน GET /readings/:id/photo ฝั่งผู้ป่วย) */
+export const getPatientReadingPhoto: RequestHandler = async (req, res) => {
+  const { readingId } = req.params;
+  const key =
+    typeof readingId === "string" && UUID.test(readingId)
+      ? await getPhotoKey(res.locals.patientId, readingId)
+      : undefined;
+  if (!key) throw notFound();
+  const jpeg = await foodPhotos.get(key);
   res.set("X-Content-Type-Options", "nosniff").set("Cache-Control", "private, max-age=86400").type("image/jpeg").send(jpeg);
 };
 

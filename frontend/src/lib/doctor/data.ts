@@ -12,6 +12,7 @@ import type { Logbook, Reading } from "../logbook";
 import type { Comorbidity, DiabetesType, TreatmentPlan } from "../patient";
 import {
   attachmentUrl,
+  readingPhotoUrl,
   getLinkRequests,
   getPatient,
   deletePatient,
@@ -159,7 +160,7 @@ function toDetail(d: ApiPatientDetail): DoctorPatient {
     value: r.value,
     food: r.food,
     note: r.note,
-    photo: null,
+    photo: r.photoId ? readingPhotoUrl(p.id, r.id, r.photoId) : null,
     recordedAt: r.createdAt,
     editedAt: r.updatedAt,
   }));

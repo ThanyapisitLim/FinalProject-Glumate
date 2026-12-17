@@ -22,6 +22,7 @@ import type { TestType } from "@/lib/glucose";
 import { lateEntryMinutes } from "@/lib/logbook";
 import { planStart, slotState, type SlotState } from "@/lib/schedule";
 import { useNow } from "@/lib/use-now";
+import { lateText, ReadingDialog } from "./reading-dialog";
 
 /** Same paging as the patient's logbook (app/(main)/logbook): 15 days, counted from the plan's first day. */
 const PAGE_DAYS = 15;
@@ -41,6 +42,7 @@ export function LogbookView({ params }: { params: Promise<{ id: string }> }) {
 function Logbook({ patient: p }: { patient: DoctorPatient }) {
   const now = new Date(useNow(60_000));
   const [chosenPage, setPage] = useState<number | null>(null); // null = the page with today
+  const [opened, setOpened] = useState<Extract<SlotState, { kind: "reading" }> | null>(null);
 
   const todayIso = toIsoDate(now);
   // Page 0 starts on the plan's first day, like the paper logbook and the patient's app.
@@ -66,7 +68,7 @@ function Logbook({ patient: p }: { patient: DoctorPatient }) {
     <>
       <PageTitle
         title="ตารางบันทึกน้ำตาล"
-        subtitle="แบบเดียวกับที่ผู้ป่วยเห็นในแอป"
+        subtitle="แบบเดียวกับที่ผู้ป่วยเห็นในแอป · กดที่ค่าน้ำตาลเพื่อดูรายละเอียดที่ผู้ป่วยกรอก"
         action={
           <div className="flex h-14 items-center gap-1 rounded-[16px] border-[1.5px] border-line bg-surface px-2">
             <button
@@ -135,7 +137,13 @@ function Logbook({ patient: p }: { patient: DoctorPatient }) {
                     <span className="block text-[13px] font-normal text-muted">{today ? "วันนี้" : weekdayText(d)}</span>
                   </th>
                   {TEST_TYPES.flatMap((type) =>
-                    MEALS.map((meal) => <Cell key={`${type}-${meal}`} slot={slotState(p.book, { date: iso, meal, testType: type, now })} />),
+                    MEALS.map((meal) => (
+                      <Cell
+                        key={`${type}-${meal}`}
+                        slot={slotState(p.book, { date: iso, meal, testType: type, now })}
+                        onOpen={setOpened}
+                      />
+                    )),
                   )}
                 </tr>
               );
@@ -144,6 +152,16 @@ function Logbook({ patient: p }: { patient: DoctorPatient }) {
         </table>
         <Legend />
       </Card>
+
+      {opened ? (
+        <ReadingDialog
+          key={opened.reading.id}
+          reading={opened.reading}
+          status={opened.status}
+          threshold={p.thresholds[opened.reading.testType]}
+          onClosed={() => setOpened(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -151,7 +169,7 @@ function Logbook({ patient: p }: { patient: DoctorPatient }) {
 const CELL = "h-[52px] min-w-[72px] rounded-[12px] text-[17px] font-bold tabular-nums";
 
 /** Same states as the patient's logbook (lib/schedule.ts); "due" shows like "pending", "open" like a blank day. */
-function Cell({ slot }: { slot: SlotState }) {
+function Cell({ slot, onOpen }: { slot: SlotState; onOpen: (slot: Extract<SlotState, { kind: "reading" }>) => void }) {
   switch (slot.kind) {
     case "reading": {
       const tone = { ok: "bg-ok-bg text-ok", high: "bg-high-bg text-high", low: "bg-low-bg text-low" }[slot.status];
@@ -161,15 +179,17 @@ function Cell({ slot }: { slot: SlotState }) {
       const saved = new Date(r.recordedAt);
       const savedText = `${formatShortDate(saved)} ${formatTime(saved)} น.`;
       return (
-        <td
-          className={cx(CELL, tone, "relative")}
-          title={`ตรวจ ${r.time} น. · บันทึกเมื่อ ${savedText}${late ? ` (ย้อนหลัง ${lateText(late)})` : ""}`}
-        >
-          {r.value}
-          {mark ? <span className="text-[13px]">{mark}</span> : null}
-          {late ? (
-            <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-ink/45" aria-label="กรอกย้อนหลัง" />
-          ) : null}
+        <td className={cx(CELL, tone, "p-0")}>
+          <button
+            type="button"
+            onClick={() => onOpen(slot)}
+            title={`ตรวจ ${r.time} น. · บันทึกเมื่อ ${savedText}${late ? ` (ย้อนหลัง ${lateText(late)})` : ""}`}
+            aria-label={`${r.value} mg/dL ดูรายละเอียด`}
+            className="relative size-full min-h-[52px] cursor-pointer rounded-[12px] transition hover:ring-2 hover:ring-current/40 focus-visible:ring-[3px] focus-visible:ring-accent/50 focus-visible:outline-none"
+          >
+            {r.value}
+            {mark ? <span className="text-[13px]">{mark}</span> : null}
+          </button>
         </td>
       );
     }
@@ -193,10 +213,6 @@ function Cell({ slot }: { slot: SlotState }) {
   }
 }
 
-/** "5 ชม." / "2 วัน" */
-function lateText(minutes: number) {
-  return minutes >= 24 * 60 ? `${Math.floor(minutes / (24 * 60))} วัน` : `${Math.floor(minutes / 60)} ชม.`;
-}
 
 function Legend() {
   const items = [
@@ -215,12 +231,6 @@ function Legend() {
           {label}
         </li>
       ))}
-      <li className="flex items-center gap-2">
-        <span className="grid size-4 place-items-center">
-          <span className="size-2 rounded-full bg-ink/45" />
-        </span>
-        กรอกย้อนหลังเกิน 3 ชม. (ชี้ที่ช่องเพื่อดูเวลาที่บันทึก)
-      </li>
     </ul>
   );
 }

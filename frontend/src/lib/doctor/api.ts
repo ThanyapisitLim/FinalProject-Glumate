@@ -96,6 +96,9 @@ export const postReply = (id: string, form: FormData) => call<{ id: string }>("P
 export const putMessagesRead = (id: string) => call<null>("PUT", `/patients/${id}/messages/read`);
 export const attachmentUrl = (patientId: string, attachmentId: string) =>
   `/api/doctor/patients/${patientId}/attachments/${attachmentId}`;
+/** `photoId` changes with the photo, so a new one is never served from cache. */
+export const readingPhotoUrl = (patientId: string, readingId: string, photoId: string) =>
+  `/api/doctor/patients/${patientId}/readings/${readingId}/photo?v=${photoId}`;
 export const postPrescription = (
   id: string,
   rx: {
