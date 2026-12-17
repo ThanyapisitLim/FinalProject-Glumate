@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { BellIcon, CloseIcon } from "@/components/icons";
 import { cx } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -21,6 +22,7 @@ export type NotifItem = {
 /** Bell for the home header: the badge counts unread and to-do items, a press opens them in a popup. */
 export function NotificationBell({ items }: { items: NotifItem[] }) {
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
   const count = items.filter((n) => n.unread || n.todo).length;
   return (
     <>
@@ -41,64 +43,84 @@ export function NotificationBell({ items }: { items: NotifItem[] }) {
           </span>
         ) : null}
       </button>
-      {open ? <NotificationsPopup items={items} onClosed={() => setOpen(false)} /> : null}
+      {open ? <NotificationsPopup items={items} onClosed={close} /> : null}
     </>
   );
 }
 
-/** Mounted only while open. */
+/**
+ * Mounted only while open. A fixed layer portaled to <body> rather than <dialog>.showModal(): the dialog
+ * kept losing its modal state here and drew inside the header, under the "today" card.
+ */
 function NotificationsPopup({ items, onClosed }: { items: NotifItem[]; onClosed: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const d = dialog.current;
-    // React runs this twice in development; a second showModal() on an open dialog throws in some browsers (Safari).
-    if (d && !d.open) d.showModal();
-  }, []);
-  const close = () => dialog.current?.close();
+    const opener = document.activeElement as HTMLElement | null;
+    closeButton.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClosed();
+    };
+    document.addEventListener("keydown", onKey);
+    // The page behind doesn't scroll while the popup is open.
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      opener?.focus();
+    };
+  }, [onClosed]);
 
-  return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="notif-popup-title"
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-[#2A1F2D]/40 p-4"
       // A tap on the backdrop closes it.
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (e.target === e.currentTarget) onClosed();
       }}
-      onClose={onClosed}
-      className="m-auto w-[calc(100%-32px)] max-w-[480px] overflow-hidden rounded-[24px] bg-surface p-0 text-left text-ink shadow-[0_24px_64px_rgba(60,20,40,0.25)] backdrop:bg-[#2A1F2D]/40 animate-pop"
     >
-      <div className="flex items-center justify-between gap-4 border-b border-divider px-5 py-3 md:px-6">
-        <h2 id="notif-popup-title" className="text-[19px] font-bold md:text-[20px]">
-          {t("การแจ้งเตือน")}
-        </h2>
-        <button
-          type="button"
-          onClick={close}
-          aria-label={t("ปิด")}
-          className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-tint-1 hover:text-ink"
-        >
-          <CloseIcon size={22} />
-        </button>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notif-popup-title"
+        className="w-full max-w-[480px] animate-pop overflow-hidden rounded-[24px] bg-surface text-left text-ink shadow-[0_24px_64px_rgba(60,20,40,0.25)]"
+      >
+        <div className="flex items-center justify-between gap-4 border-b border-divider px-5 py-3 md:px-6">
+          <h2 id="notif-popup-title" className="text-[19px] font-bold md:text-[20px]">
+            {t("การแจ้งเตือน")}
+          </h2>
+          <button
+            ref={closeButton}
+            type="button"
+            onClick={onClosed}
+            aria-label={t("ปิด")}
+            className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-tint-1 hover:text-ink"
+          >
+            <CloseIcon size={22} />
+          </button>
+        </div>
+        {items.length ? (
+          <ul className="max-h-[min(70dvh,560px)] divide-y divide-divider overflow-y-auto">
+            {items.map((n) => (
+              <li key={n.id}>
+                <NotificationRow n={n} onClick={onClosed} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="px-6 py-10 text-center text-[16px] text-muted">{t("ยังไม่มีการแจ้งเตือน")}</p>
+        )}
       </div>
-      {items.length ? (
-        <ul className="max-h-[min(70dvh,560px)] divide-y divide-divider overflow-y-auto">
-          {items.map((n) => (
-            <li key={n.id}>
-              <NotificationRow n={n} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="px-6 py-10 text-center text-[16px] text-muted">{t("ยังไม่มีการแจ้งเตือน")}</p>
-      )}
-    </dialog>
+    </div>,
+    document.body,
   );
 }
 
-function NotificationRow({ n }: { n: NotifItem }) {
+function NotificationRow({ n, onClick }: { n: NotifItem; onClick: () => void }) {
   return (
     <Link
       href={n.href}
+      onClick={onClick}
       className="flex min-h-[70px] items-center gap-4 px-4 py-3 transition hover:bg-tint-1/60 md:min-h-[82px] md:px-6"
     >
       <span
