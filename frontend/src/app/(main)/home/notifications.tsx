@@ -96,12 +96,12 @@ const OVERHANG = 8;
  * `x`: left of the bell's middle · `y`: bottom edge above the bubble's top edge.
  */
 const DOTS = [
-  { size: 6, x: 2, y: 32 },
-  { size: 10, x: 9, y: 19 },
-  { size: 15, x: 19, y: 3 },
+  { size: 4, x: 2, y: 33 },
+  { size: 7, x: 8, y: 19.5 },
+  { size: 11, x: 22, y: 6.5 },
 ] as const;
-/** Gap between the bell and the bubble: room for the dots */
-const GAP = 40;
+/** Gap between the bell and the bubble: room for the dots, which curve down from the bell and sweep left */
+const GAP = 42;
 
 // Dots pop out of the bell one by one, then the bubble; closing runs the other way.
 const dot: Variants = {
@@ -181,18 +181,19 @@ function NotificationsPopup({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      {/* A sharp copy of the bell above the dimmed page: it rings, and the dots come out of it. Tapping it closes. */}
+      {/*
+        A sharp copy of the bell above the dimmed page: it rings, and the dots come out of it. Tapping it closes.
+        A plain div, not a button: it is hidden from screen readers, so it must never take focus (the ✕ and Esc close too).
+      */}
       {rect ? (
-        <motion.button
-          type="button"
-          tabIndex={-1}
+        <motion.div
           aria-hidden
           onClick={onClose}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.15, delay: 0.2 } }}
           style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
-          className="fixed grid place-items-center rounded-full bg-surface text-accent shadow-card"
+          className="fixed grid cursor-pointer place-items-center rounded-full bg-surface text-accent shadow-card"
         >
           <motion.span
             className="grid origin-[50%_10%] place-items-center"
@@ -201,7 +202,7 @@ function NotificationsPopup({
           >
             <BellIcon size={22} />
           </motion.span>
-        </motion.button>
+        </motion.div>
       ) : null}
       {DOTS.map((d, i) => (
         <motion.span
