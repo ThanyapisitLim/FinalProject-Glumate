@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { BellIcon, CloseIcon } from "@/components/icons";
 import { cx } from "@/lib/format";
@@ -21,16 +21,19 @@ export type NotifItem = {
 
 /** Bell for the home header: the badge counts unread and to-do items, a press opens them in a popup. */
 export function NotificationBell({ items }: { items: NotifItem[] }) {
+  const bell = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const count = items.filter((n) => n.unread || n.todo).length;
   return (
     <>
       <button
+        ref={bell}
         type="button"
         onClick={() => setOpen(true)}
         aria-label={count ? t("การแจ้งเตือน ({count} รายการใหม่)", { count }) : t("การแจ้งเตือน")}
         aria-haspopup="dialog"
+        aria-expanded={open}
         className="relative grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-accent shadow-card transition hover:text-accent-hover md:size-[52px]"
       >
         <BellIcon size={22} />
@@ -43,22 +46,52 @@ export function NotificationBell({ items }: { items: NotifItem[] }) {
           </span>
         ) : null}
       </button>
-      {open ? <NotificationsPopup items={items} onClosed={close} /> : null}
+      {open ? <NotificationsPopup items={items} anchor={bell} onClosed={close} /> : null}
     </>
   );
 }
 
+/** Where the bell is on screen; the bubble hangs from it. */
+function useAnchorRect(anchor: RefObject<HTMLElement | null>) {
+  const [rect, setRect] = useState(() => anchor.current?.getBoundingClientRect() ?? null);
+  useEffect(() => {
+    const update = () => setRect(anchor.current?.getBoundingClientRect() ?? null);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [anchor]);
+  return rect;
+}
+
+/** Space kept between the bubble and the screen edges */
+const EDGE = 16;
+/** Half the width of the bubble's tail */
+const TAIL = 8;
+
 /**
- * Mounted only while open. A fixed layer portaled to <body> rather than <dialog>.showModal(): the dialog
- * kept losing its modal state here and drew inside the header, under the "today" card.
+ * Mounted only while open: a speech bubble that grows out of the bell and shrinks back into it.
+ * A fixed layer portaled to <body> rather than <dialog>.showModal(): the dialog kept losing its
+ * modal state here and drew inside the header, under the "today" card.
  */
-function NotificationsPopup({ items, onClosed }: { items: NotifItem[]; onClosed: () => void }) {
+function NotificationsPopup({
+  items,
+  anchor,
+  onClosed,
+}: {
+  items: NotifItem[];
+  anchor: RefObject<HTMLElement | null>;
+  onClosed: () => void;
+}) {
   const closeButton = useRef<HTMLButtonElement>(null);
+  const rect = useAnchorRect(anchor);
+  // Plays the shrink-back animation, then unmounts (onAnimationEnd).
+  const [leaving, setLeaving] = useState(false);
+  const leave = useCallback(() => setLeaving(true), []);
+
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     closeButton.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClosed();
+      if (e.key === "Escape") leave();
     };
     document.addEventListener("keydown", onKey);
     // The page behind doesn't scroll while the popup is open.
@@ -69,30 +102,53 @@ function NotificationsPopup({ items, onClosed }: { items: NotifItem[]; onClosed:
       document.body.style.overflow = overflow;
       opener?.focus();
     };
-  }, [onClosed]);
+  }, [leave]);
+
+  // Right edge lines up with the bell; the tail points at its middle.
+  const right = rect ? Math.max(EDGE, window.innerWidth - rect.right) : EDGE;
+  const top = rect ? rect.bottom + 12 : EDGE;
+  const tailRight = rect ? rect.width / 2 - TAIL : 2 * EDGE;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-[#2A1F2D]/40 p-4"
+      className={cx("fixed inset-0 z-50 bg-[#2A1F2D]/30", leaving ? "animate-fade-out" : "animate-fade-in")}
       // A tap on the backdrop closes it.
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClosed();
+        if (e.target === e.currentTarget) leave();
       }}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="notif-popup-title"
-        className="w-full max-w-[480px] animate-pop overflow-hidden rounded-[24px] bg-surface text-left text-ink shadow-[0_24px_64px_rgba(60,20,40,0.25)]"
+        onAnimationEnd={(e) => {
+          if (leaving && e.target === e.currentTarget) onClosed();
+        }}
+        style={{
+          top,
+          right,
+          width: `min(420px, calc(100vw - ${right + EDGE}px))`,
+          transformOrigin: `calc(100% - ${tailRight + TAIL}px) -12px`,
+        }}
+        className={cx(
+          "fixed rounded-[24px] bg-surface text-left text-ink shadow-[0_24px_64px_rgba(60,20,40,0.25)]",
+          leaving ? "animate-bubble-out" : "animate-bubble-in",
+        )}
       >
-        <div className="flex items-center justify-between gap-4 border-b border-divider px-5 py-3 md:px-6">
+        {/* tail */}
+        <span
+          aria-hidden
+          style={{ right: tailRight }}
+          className="absolute -top-[7px] size-4 rotate-45 rounded-[3px] bg-surface"
+        />
+        <div className="relative flex items-center justify-between gap-4 border-b border-divider px-5 py-3 md:px-6">
           <h2 id="notif-popup-title" className="text-[19px] font-bold md:text-[20px]">
             {t("การแจ้งเตือน")}
           </h2>
           <button
             ref={closeButton}
             type="button"
-            onClick={onClosed}
+            onClick={leave}
             aria-label={t("ปิด")}
             className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-tint-1 hover:text-ink"
           >
@@ -100,9 +156,13 @@ function NotificationsPopup({ items, onClosed }: { items: NotifItem[]; onClosed:
           </button>
         </div>
         {items.length ? (
-          <ul className="max-h-[min(70dvh,560px)] divide-y divide-divider overflow-y-auto">
-            {items.map((n) => (
-              <li key={n.id}>
+          <ul
+            style={{ maxHeight: `calc(100dvh - ${top + 80}px)` }}
+            className="divide-y divide-divider overflow-y-auto rounded-b-[24px]"
+          >
+            {items.map((n, i) => (
+              // One after another, as the bubble opens.
+              <li key={n.id} className="animate-rise" style={{ animationDelay: `${120 + Math.min(i, 5) * 50}ms` }}>
                 <NotificationRow n={n} onClick={onClosed} />
               </li>
             ))}
