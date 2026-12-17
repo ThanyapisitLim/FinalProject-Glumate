@@ -66,6 +66,8 @@ function useAnchorRect(anchor: RefObject<HTMLElement | null>) {
 const EDGE = 16;
 /** Half the width of the bubble's tail */
 const TAIL = 8;
+/** Length of the bubble-out animation (globals.css) */
+const LEAVE_MS = 200;
 
 /**
  * Mounted only while open: a speech bubble that grows out of the bell and shrinks back into it.
@@ -83,9 +85,15 @@ function NotificationsPopup({
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const rect = useAnchorRect(anchor);
-  // Plays the shrink-back animation, then unmounts (onAnimationEnd).
+  // Plays the shrink-back animation, then unmounts. The timer closes it even when no animation runs
+  // (stale CSS, or the end event is missed), so the popup can never get stuck open.
   const [leaving, setLeaving] = useState(false);
   const leave = useCallback(() => setLeaving(true), []);
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(onClosed, LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving, onClosed]);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -121,9 +129,6 @@ function NotificationsPopup({
         role="dialog"
         aria-modal="true"
         aria-labelledby="notif-popup-title"
-        onAnimationEnd={(e) => {
-          if (leaving && e.target === e.currentTarget) onClosed();
-        }}
         style={{
           top,
           right,
