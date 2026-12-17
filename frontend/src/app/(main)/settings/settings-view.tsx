@@ -4,7 +4,6 @@ import { use, useEffect, useState } from "react";
 import { browser } from "react-dom";
 import {
   BookIcon,
-  ChatIcon,
   FileTextIcon,
   FlagIcon,
   GlobeIcon,
@@ -18,7 +17,6 @@ import { LineMark } from "@/components/line-mark";
 import { SignOutButton } from "@/components/sign-out-button";
 import { CONTENT_WIDTH, Segmented } from "@/components/ui";
 import { getMeLine } from "@/lib/api";
-import { useChat } from "@/lib/chat";
 import { cx, formatDateYear } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { currentGestationalAge } from "@/lib/patient";
@@ -37,7 +35,6 @@ const LANGS: { value: Lang; label: string }[] = [
 export function SettingsView() {
   use(browser("The session is loaded in the browser and kept in memory."));
   const { patient } = useRequirePatient();
-  const { unread } = useChat();
   const now = new Date(useNow(60_000));
   const [prefs, setPrefs] = useState(readPrefs);
   // undefined while loading; the LINE row is decoration, so a failure just leaves it out
@@ -105,25 +102,6 @@ export function SettingsView() {
         {/* Two columns on iPad landscape and desktop, so rows don't stretch across the whole screen */}
         <div className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
           <Category title={t("การดูแล")}>
-            <MenuRow
-              href="/chat"
-              icon={
-                <RowIcon>
-                  <ChatIcon size={22} />
-                </RowIcon>
-              }
-              label={t("คุยกับคุณหมอ")}
-              description={t("ส่งคำถามและรูป คุณหมอตอบในเวลาทำการ")}
-              trailing={
-                unread ? (
-                  <span
-                    className="size-2.5 shrink-0 rounded-full bg-accent"
-                    role="img"
-                    aria-label={t("มีข้อความใหม่")}
-                  />
-                ) : null
-              }
-            />
             <MenuRow
               href="/settings/emergency"
               icon={

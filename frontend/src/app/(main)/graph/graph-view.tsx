@@ -57,7 +57,11 @@ export function GraphView() {
 
   return (
     <>
-      <PageHeader title={t("กราฟข้อมูลของฉัน")} subtitle={formatDateRange(start, now)} />
+      <PageHeader
+        title={t("กราฟข้อมูลของฉัน")}
+        subtitle={formatDateRange(start, now)}
+        backHref="/logbook"
+      />
 
       <div className={cx(CONTENT_WIDTH, "space-y-4 px-4 pt-4 md:space-y-6 md:px-8 md:pt-6")}>
         <ul className="grid grid-cols-3 gap-3 md:gap-4">

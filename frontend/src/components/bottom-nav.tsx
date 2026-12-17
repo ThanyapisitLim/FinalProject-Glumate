@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { useChatUnread } from "@/lib/chat";
 import { cx } from "@/lib/format";
 import {
-  ChartIcon,
+  ChatIcon,
   GridIcon,
   HomeIcon,
   SettingsIcon,
@@ -16,13 +16,15 @@ import { Logo } from "./logo";
 import { useT } from "./t";
 
 // "บันทึกน้ำตาล" sits in the middle: it's used most and is easiest to reach with a thumb.
+// The graph opens from the top right of "บันทึกน้ำตาล".
 // `short` is used on very narrow phones (< 360px, e.g. a folded Galaxy Fold).
+// `en` overrides the English when en.ts already uses that Thai word for something else.
 const TABS = [
   { href: "/home", label: "หน้าหลัก", short: "หน้าหลัก", Icon: HomeIcon },
-  { href: "/graph", label: "กราฟ", short: "กราฟ", Icon: ChartIcon },
-  { href: "/logbook", label: "บันทึกน้ำตาล", short: "บันทึก", Icon: GridIcon },
   { href: "/meds", label: "ยา", short: "ยา", Icon: SyringeIcon },
-  // Chat and the patient profile are inside.
+  { href: "/logbook", label: "บันทึกน้ำตาล", short: "บันทึก", Icon: GridIcon },
+  { href: "/chat", label: "ข้อความ", short: "ข้อความ", en: "Messages", Icon: ChatIcon },
+  // The patient profile is inside.
   { href: "/settings", label: "ตั้งค่า", short: "ตั้งค่า", Icon: SettingsIcon },
 ] as const;
 
@@ -50,7 +52,7 @@ function NavsForPath() {
       isActive={(href) =>
         pathname === href ||
         pathname.startsWith(`${href}/`) ||
-        (href === "/settings" && pathname === "/chat")
+        (href === "/logbook" && pathname === "/graph")
       }
     />
   );
@@ -65,11 +67,11 @@ function Navs({ isActive }: { isActive: IsActive }) {
   );
 }
 
-/** Dot on "ตั้งค่า" while the chat inside it has a new message from the doctor. */
+/** Dot on "ข้อความ" while there is a new message from the doctor. */
 function UnreadDot({ href, className }: { href: string; className: string }) {
   const t = useT();
   const unread = useChatUnread();
-  if (href !== "/settings" || !unread) return null;
+  if (href !== "/chat" || !unread) return null;
   return (
     <span
       role="img"
@@ -79,9 +81,17 @@ function UnreadDot({ href, className }: { href: string; className: string }) {
   );
 }
 
-function TabLabel({ label: thaiLabel, short: thaiShort }: { label: string; short: string }) {
+type Translate = ReturnType<typeof useT>;
+
+/** The tab's name in the current language. */
+function tabName(t: Translate, { label, en }: { label: string; en?: string }) {
+  const english = t("ตั้งค่า") !== "ตั้งค่า";
+  return english && en ? en : t(label);
+}
+
+function TabLabel({ label: thaiLabel, short: thaiShort, en }: { label: string; short: string; en?: string }) {
   const t = useT();
-  const label = t(thaiLabel);
+  const label = tabName(t, { label: thaiLabel, en });
   // Every English label is short enough for narrow phones.
   const short = label === thaiLabel ? thaiShort : label;
   if (label === short) return <>{label}</>;
@@ -101,7 +111,7 @@ function BottomNav({ isActive }: { isActive: IsActive }) {
       className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[430px] px-4 pb-[calc(14px+env(safe-area-inset-bottom))] max-[359px]:px-2 md:max-w-[600px] md:pb-[calc(20px+env(safe-area-inset-bottom))] lg:hidden land:hidden"
     >
       <ul className="grid h-16 grid-cols-5 rounded-[22px] bg-surface shadow-nav md:h-[72px] md:rounded-[24px]">
-        {TABS.map(({ href, label, short, Icon }) => {
+        {TABS.map(({ href, Icon, ...names }) => {
           const active = isActive(href);
           return (
             <li key={href} className="relative min-w-0">
@@ -119,7 +129,7 @@ function BottomNav({ isActive }: { isActive: IsActive }) {
                       </span>
                     </span>
                     <span className="relative animate-rise font-bold whitespace-nowrap text-accent-hover">
-                      <TabLabel label={label} short={short} />
+                      <TabLabel {...names} />
                     </span>
                   </>
                 ) : (
@@ -129,7 +139,7 @@ function BottomNav({ isActive }: { isActive: IsActive }) {
                       <UnreadDot href={href} className="absolute -top-1 -right-1.5" />
                     </span>
                     <span className="whitespace-nowrap">
-                      <TabLabel label={label} short={short} />
+                      <TabLabel {...names} />
                     </span>
                   </>
                 )}
@@ -159,7 +169,7 @@ function SideNav({ isActive }: { isActive: IsActive }) {
       </div>
 
       <ul className="space-y-1.5 lg:mt-8 land:space-y-1">
-        {TABS.map(({ href, label, Icon }) => {
+        {TABS.map(({ href, Icon, ...names }) => {
           const active = isActive(href);
           return (
             <li key={href}>
@@ -177,7 +187,7 @@ function SideNav({ isActive }: { isActive: IsActive }) {
                   <Icon size={22} strokeWidth={active ? 2 : 1.8} />
                   {active ? null : <UnreadDot href={href} className="absolute -top-1 -right-1.5" />}
                 </span>
-                <span className="text-center">{t(label)}</span>
+                <span className="text-center">{tabName(t, names)}</span>
               </Link>
             </li>
           );

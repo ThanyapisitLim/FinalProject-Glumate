@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { browser } from "react-dom";
-import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
+import { ChartIcon, ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { PageHeader } from "@/components/page-header";
 import {
   addDays,
@@ -91,7 +91,20 @@ export function LogbookView() {
 
   return (
     <>
-      <PageHeader title={t("บันทึกระดับน้ำตาล")} width={WIDTH}>
+      <PageHeader
+        title={t("บันทึกระดับน้ำตาล")}
+        width={WIDTH}
+        action={
+          <Link
+            href="/graph"
+            aria-label={t("กราฟ")}
+            title={t("กราฟ")}
+            className="grid size-[46px] shrink-0 place-items-center rounded-full bg-tint-3 text-accent shadow-card transition hover:bg-primary-surface active:scale-90 md:size-[52px]"
+          >
+            <ChartIcon size={22} />
+          </Link>
+        }
+      >
         <div className="mt-4 flex h-12 items-center justify-between rounded-2xl bg-tint-3 px-1 md:h-14">
           <button
             type="button"

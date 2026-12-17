@@ -52,7 +52,7 @@ export const GUIDE: Doc = {
       title: "ยาและการคุยกับคุณหมอ",
       list: [
         "หน้า \"ยา\" แสดงคำสั่งยาทุกครั้ง ล่าสุดอยู่บนสุด",
-        "\"คุยกับคุณหมอ\" ส่งคำถามพร้อมรูปได้ 4 รูป คุณหมอตอบในเวลาทำการ",
+        "แท็บ \"ข้อความ\" ส่งคำถามถึงคุณหมอพร้อมรูปได้ 4 รูป คุณหมอตอบในเวลาทำการ",
         "แชทไม่ใช่ช่องทางฉุกเฉิน ถ้ามีอาการรุนแรงให้โทร 1669",
       ],
     },
@@ -102,7 +102,7 @@ export const GUIDE: Doc = {
       title: "Medicines and your doctor",
       list: [
         "\"Meds\" lists every prescription, newest first.",
-        "\"Chat with doctor\" sends a question with up to 4 photos. Replies come during office hours.",
+        "The \"Messages\" tab sends your doctor a question with up to 4 photos. Replies come during office hours.",
         "Chat isn't for emergencies. If you feel very unwell, call 1669.",
       ],
     },

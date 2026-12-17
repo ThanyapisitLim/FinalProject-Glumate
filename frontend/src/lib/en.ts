@@ -294,7 +294,6 @@ export const EN: Record<string, string> = {
 
   // Chat
   คุยกับคุณหมอ: "Chat with my doctor",
-  กลับไปหน้าตั้งค่า: "Back to settings",
   ตอบในเวลาทำการ: "Replies during office hours",
   บทสนทนา: "Conversation",
   เขียนข้อความถึงคุณหมอ: "Write to your doctor",

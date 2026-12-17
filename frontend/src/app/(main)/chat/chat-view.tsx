@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, use, useEffect, useState } from "react";
 import { browser } from "react-dom";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, SyringeIcon } from "@/components/icons";
+import { ChevronRightIcon, PlusIcon, SyringeIcon } from "@/components/icons";
 import { RxChangeBadges } from "@/components/rx-change-badge";
 import { markChatRead, refreshChat, useChat, type ChatMessage, type Doctor } from "@/lib/chat";
 import { prescriptionChanges } from "@/lib/prescription-changes";
@@ -65,13 +65,6 @@ export function ChatView() {
     <>
       <header className="sticky top-0 z-10 border-b land:static border-divider bg-surface px-4 pt-[calc(14px+env(safe-area-inset-top))] pb-3 md:px-8 md:pt-[calc(22px+env(safe-area-inset-top))] md:pb-4">
         <div className={cx(WIDTH, "flex items-center gap-3")}>
-          <Link
-            href="/settings"
-            aria-label={t("กลับไปหน้าตั้งค่า")}
-            className="-mr-2 -ml-2 grid size-11 shrink-0 place-items-center rounded-full text-ink hover:bg-tint-1"
-          >
-            <ChevronLeftIcon size={24} strokeWidth={2.2} />
-          </Link>
           <DoctorAvatar doctor={chat.doctor} size="lg" />
           <div>
             <h1 className="text-[19px] font-bold text-ink md:text-[21px]">
