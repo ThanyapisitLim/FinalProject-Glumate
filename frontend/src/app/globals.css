@@ -75,10 +75,6 @@
   --animate-draw: draw 0.9s var(--ease-out-soft) both;
   --animate-glow: glow 1.6s ease-out both;
   --animate-message-in: message-in 0.4s var(--ease-out-soft) both;
-  --animate-bubble-in: bubble-in 0.42s var(--ease-spring) both;
-  --animate-bubble-out: bubble-out 0.2s ease-in both;
-  --animate-fade-in: fade-in 0.25s ease-out both;
-  --animate-fade-out: fade-out 0.2s ease-in both;
 
   /* Opacity only: a transform here would move fixed children (the chat's + button) while it plays. */
   @keyframes page-in {
@@ -128,20 +124,6 @@
   @keyframes message-in {
     from { opacity: 0; transform: translateY(12px) scale(0.97); }
     to { opacity: 1; transform: none; }
-  }
-  /* Speech bubble growing out of what opened it: set transform-origin on the element */
-  @keyframes bubble-in {
-    from { opacity: 0; transform: scale(0.2); }
-    to { opacity: 1; transform: none; }
-  }
-  @keyframes bubble-out {
-    to { opacity: 0; transform: scale(0.2); }
-  }
-  @keyframes fade-in {
-    from { opacity: 0; }
-  }
-  @keyframes fade-out {
-    to { opacity: 0; }
   }
 }
 

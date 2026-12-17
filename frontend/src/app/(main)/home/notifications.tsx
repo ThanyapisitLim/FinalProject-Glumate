@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AnimatePresence, MotionConfig, motion, stagger, type Transition, type Variants } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { BellIcon, CloseIcon } from "@/components/icons";
@@ -19,35 +20,60 @@ export type NotifItem = {
   todo?: boolean;
 };
 
-/** Bell for the home header: the badge counts unread and to-do items, a press opens them in a popup. */
+/** Soft spring with a small overshoot: the bubble "pops" out of the bell. */
+const SPRING: Transition = { type: "spring", stiffness: 520, damping: 30, mass: 0.7 };
+
+/** Bell for the home header: the badge counts unread and to-do items, a press opens them in a speech bubble. */
 export function NotificationBell({ items }: { items: NotifItem[] }) {
   const bell = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const count = items.filter((n) => n.unread || n.todo).length;
+
   return (
-    <>
-      <button
+    // Animations follow the device's "reduce motion" setting.
+    <MotionConfig reducedMotion="user">
+      <motion.button
         ref={bell}
         type="button"
         onClick={() => setOpen(true)}
+        whileTap={{ scale: 0.9 }}
         aria-label={count ? t("การแจ้งเตือน ({count} รายการใหม่)", { count }) : t("การแจ้งเตือน")}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="relative grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-accent shadow-card transition hover:text-accent-hover md:size-[52px]"
+        className="relative grid size-[46px] shrink-0 place-items-center rounded-full bg-surface text-accent shadow-card transition-colors hover:text-accent-hover md:size-[52px]"
       >
-        <BellIcon size={22} />
-        {count ? (
-          <span
-            aria-hidden
-            className="absolute -top-0.5 -right-0.5 grid h-[20px] min-w-[20px] place-items-center rounded-full bg-[#E0242F] px-1 text-[12px] leading-none font-bold text-white ring-2 ring-surface"
-          >
-            {count > 9 ? "9+" : count}
-          </span>
-        ) : null}
-      </button>
-      {open ? <NotificationsPopup items={items} anchor={bell} onClosed={close} /> : null}
-    </>
+        {/* Rings once when opened */}
+        <motion.span
+          className="grid origin-[50%_10%] place-items-center"
+          animate={open ? { rotate: [0, -16, 13, -9, 5, 0] } : { rotate: 0 }}
+          transition={{ duration: 0.55, ease: "easeInOut" }}
+        >
+          <BellIcon size={22} />
+        </motion.span>
+        <AnimatePresence>
+          {count ? (
+            <motion.span
+              key={count}
+              aria-hidden
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0 }}
+              transition={SPRING}
+              className="absolute -top-0.5 -right-0.5 grid h-[20px] min-w-[20px] place-items-center rounded-full bg-[#E0242F] px-1 text-[12px] leading-none font-bold text-white ring-2 ring-surface"
+            >
+              {count > 9 ? "9+" : count}
+            </motion.span>
+          ) : null}
+        </AnimatePresence>
+      </motion.button>
+      {createPortal(
+        <AnimatePresence>
+          {open ? <NotificationsPopup key="notifications" items={items} anchor={bell} onClose={close} /> : null}
+        </AnimatePresence>,
+        document.body,
+      )}
+    </MotionConfig>
   );
 }
 
@@ -64,45 +90,51 @@ function useAnchorRect(anchor: RefObject<HTMLElement | null>) {
 
 /** Space kept between the bubble and the screen edges */
 const EDGE = 16;
+/** Gap between the bell and the bubble (the tail sits in it) */
+const GAP = 12;
 /** Half the width of the bubble's tail */
 const TAIL = 8;
-/** Length of the bubble-out animation (globals.css) */
-const LEAVE_MS = 200;
+
+const bubble: Variants = {
+  hidden: { opacity: 0, scale: 0.25, y: -6 },
+  shown: { opacity: 1, scale: 1, y: 0, transition: SPRING },
+  gone: { opacity: 0, scale: 0.4, y: -6, transition: { duration: 0.16, ease: "easeIn" } },
+};
+
+// The rows follow the bubble out one after another, sliding in from the bell's side.
+const list: Variants = {
+  hidden: {},
+  shown: { transition: { delayChildren: stagger(0.05, { startDelay: 0.08 }) } },
+};
+const row: Variants = {
+  hidden: { opacity: 0, x: 18 },
+  shown: { opacity: 1, x: 0, transition: { type: "spring", stiffness: 420, damping: 32 } },
+};
 
 /**
- * Mounted only while open: a speech bubble that grows out of the bell and shrinks back into it.
- * A fixed layer portaled to <body> rather than <dialog>.showModal(): the dialog kept losing its
- * modal state here and drew inside the header, under the "today" card.
+ * A speech bubble under the bell, portaled to <body> so nothing on the page can cover it.
+ * (<dialog>.showModal() kept losing its modal state here and drew inside the header.)
  */
 function NotificationsPopup({
   items,
   anchor,
-  onClosed,
+  onClose,
 }: {
   items: NotifItem[];
   anchor: RefObject<HTMLElement | null>;
-  onClosed: () => void;
+  onClose: () => void;
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const rect = useAnchorRect(anchor);
-  // Plays the shrink-back animation, then unmounts. The timer closes it even when no animation runs
-  // (stale CSS, or the end event is missed), so the popup can never get stuck open.
-  const [leaving, setLeaving] = useState(false);
-  const leave = useCallback(() => setLeaving(true), []);
-  useEffect(() => {
-    if (!leaving) return;
-    const timer = setTimeout(onClosed, LEAVE_MS);
-    return () => clearTimeout(timer);
-  }, [leaving, onClosed]);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     closeButton.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") leave();
+      if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
-    // The page behind doesn't scroll while the popup is open.
+    // The page behind doesn't scroll while the bubble is open.
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -110,35 +142,40 @@ function NotificationsPopup({
       document.body.style.overflow = overflow;
       opener?.focus();
     };
-  }, [leave]);
+  }, [onClose]);
 
-  // Right edge lines up with the bell; the tail points at its middle.
+  // Right edge lines up with the bell; the tail points at its middle and the bubble grows from there.
   const right = rect ? Math.max(EDGE, window.innerWidth - rect.right) : EDGE;
-  const top = rect ? rect.bottom + 12 : EDGE;
+  const top = rect ? rect.bottom + GAP : EDGE;
   const tailRight = rect ? rect.width / 2 - TAIL : 2 * EDGE;
 
-  return createPortal(
-    <div
-      className={cx("fixed inset-0 z-50 bg-[#2A1F2D]/30", leaving ? "animate-fade-out" : "animate-fade-in")}
-      // A tap on the backdrop closes it.
+  return (
+    <motion.div
+      className="fixed inset-0 z-50 bg-[#2A1F2D]/25 backdrop-blur-[2px]"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: { duration: 0.18 } }}
+      transition={{ duration: 0.22 }}
+      // A tap outside the bubble closes it.
       onClick={(e) => {
-        if (e.target === e.currentTarget) leave();
+        if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
+      <motion.div
         role="dialog"
         aria-modal="true"
         aria-labelledby="notif-popup-title"
+        variants={bubble}
+        initial="hidden"
+        animate="shown"
+        exit="gone"
         style={{
           top,
           right,
           width: `min(420px, calc(100vw - ${right + EDGE}px))`,
-          transformOrigin: `calc(100% - ${tailRight + TAIL}px) -12px`,
+          transformOrigin: `calc(100% - ${tailRight + TAIL}px) -${GAP}px`,
         }}
-        className={cx(
-          "fixed rounded-[24px] bg-surface text-left text-ink shadow-[0_24px_64px_rgba(60,20,40,0.25)]",
-          leaving ? "animate-bubble-out" : "animate-bubble-in",
-        )}
+        className="fixed rounded-[24px] bg-surface text-left text-ink shadow-[0_18px_50px_rgba(60,20,40,0.22)]"
       >
         {/* tail */}
         <span
@@ -153,7 +190,7 @@ function NotificationsPopup({
           <button
             ref={closeButton}
             type="button"
-            onClick={leave}
+            onClick={onClose}
             aria-label={t("ปิด")}
             className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted hover:bg-tint-1 hover:text-ink"
           >
@@ -161,23 +198,22 @@ function NotificationsPopup({
           </button>
         </div>
         {items.length ? (
-          <ul
+          <motion.ul
+            variants={list}
             style={{ maxHeight: `calc(100dvh - ${top + 80}px)` }}
-            className="divide-y divide-divider overflow-y-auto rounded-b-[24px]"
+            className="divide-y divide-divider overflow-x-hidden overflow-y-auto rounded-b-[24px]"
           >
-            {items.map((n, i) => (
-              // One after another, as the bubble opens.
-              <li key={n.id} className="animate-rise" style={{ animationDelay: `${120 + Math.min(i, 5) * 50}ms` }}>
-                <NotificationRow n={n} onClick={onClosed} />
-              </li>
+            {items.map((n) => (
+              <motion.li key={n.id} variants={row}>
+                <NotificationRow n={n} onClick={onClose} />
+              </motion.li>
             ))}
-          </ul>
+          </motion.ul>
         ) : (
           <p className="px-6 py-10 text-center text-[16px] text-muted">{t("ยังไม่มีการแจ้งเตือน")}</p>
         )}
-      </div>
-    </div>,
-    document.body,
+      </motion.div>
+    </motion.div>
   );
 }
 
