@@ -43,6 +43,8 @@ CREATE TABLE patients (
   drug_allergies    text,
   treatment_plans   text[]      NOT NULL DEFAULT '{}',
   consent_at        timestamptz,
+  -- ยินยอมให้ใช้ข้อมูลเพื่อการศึกษาในอนาคต · NULL = ยังไม่ได้ตอบ
+  future_research_consent boolean,
   registered_at     timestamptz, -- NULL = ยังไม่ลงทะเบียน (หน้า 3)
   -- ผูกที่คลินิกต่อหน้าแพทย์ แล้ว OTP ครั้งต่อไปส่งเข้า LINE นี้ · 1 LINE ต่อ 1 ผู้ป่วย
   line_user_id      varchar(64) UNIQUE,

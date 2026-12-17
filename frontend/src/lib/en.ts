@@ -162,6 +162,10 @@ export const EN: Record<string, string> = {
   ไขมันในเลือดสูง: "High cholesterol",
   "อื่น ๆ": "Other",
   "ระบุโรคร่วมอื่น ๆ": "Specify other condition",
+  ยินยอมเข้าร่วมโครงการ: "Research consent",
+  "ยืนยันและเริ่มใช้งาน": "Confirm and get started",
+  ถัดไป: "Next",
+  โทรศัพท์: "Phone",
   "เช่น โรคหอบหืด": "e.g. Asthma",
   "กรุณาเลือกประเภทของเบาหวาน": "Please choose the type of diabetes",
   "กรุณาระบุโรคร่วมอื่น ๆ": "Please specify the other condition",
@@ -173,9 +177,7 @@ export const EN: Record<string, string> = {
   ออกกำลังกาย: "Exercise",
   ฉีดอินซูลิน: "Insulin injections",
   "ยาเม็ด Metformin": "Metformin tablets",
-  ยินยอมให้ทีมแพทย์ดูข้อมูลที่บันทึก: "I agree that my care team can see what I record",
   บันทึกการแก้ไข: "Save changes",
-  บันทึกและเริ่มใช้งาน: "Save and get started",
   "{field}ไม่ถูกต้อง ใช้รูปแบบ วว/ดด/ปปปป (พ.ศ.)": "{field} is not valid. Use DD/MM/YYYY",
 
   // Glucose

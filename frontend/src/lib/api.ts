@@ -31,6 +31,8 @@ export type Profile = ProfileInput & {
   hn: string;
   phone: string;
   consentAt: string | null;
+  /** agreed to the data being used in future studies (consent page) · null = not asked yet */
+  futureResearchConsent: boolean | null;
   /** null = has not completed the register screen */
   registeredAt: string | null;
   /** null = no LINE account linked yet (done at the clinic) */
@@ -88,8 +90,9 @@ export const requestLink = (hn: string, phone: string) =>
   request<{ challengeId: string; ref: string }>("POST", "/link/request", { hn, phone });
 export const verifyLink = (challengeId: string, code: string) =>
   request<Profile>("POST", "/link/verify", { challengeId, code });
-export const saveMe = (input: ProfileInput) =>
-  request<Profile>("PUT", "/me", { ...input, consent: true });
+/** `futureResearchConsent` is sent from the consent page; left out, the stored answer stays. */
+export const saveMe = (input: ProfileInput, futureResearchConsent?: boolean) =>
+  request<Profile>("PUT", "/me", { ...input, consent: true, futureResearchConsent });
 
 export type ApiReading = {
   id: string;

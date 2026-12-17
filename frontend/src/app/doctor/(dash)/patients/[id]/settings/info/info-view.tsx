@@ -64,7 +64,10 @@ export function InfoView({ params }: { params: Promise<{ id: string }> }) {
             )}
           </Item>
           <Item label="ลงทะเบียนเมื่อ">{timestamp(p.registeredAt)}</Item>
-          <Item label="ยินยอมให้ใช้ข้อมูล (PDPA)">{timestamp(p.consentAt)}</Item>
+          <Item label="ยินยอมเข้าร่วมโครงการ">{timestamp(p.consentAt)}</Item>
+          <Item label="ใช้ข้อมูลเพื่อการศึกษาในอนาคต">
+            {p.futureResearchConsent === null ? dash : p.futureResearchConsent ? "ยินยอม" : "ไม่ยินยอม"}
+          </Item>
           <Item label="เชื่อม LINE เมื่อ">{timestamp(p.lineLinkedAt)}</Item>
         </Section>
       </div>

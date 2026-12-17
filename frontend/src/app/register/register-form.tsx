@@ -7,7 +7,6 @@ import { browser } from "react-dom";
 import { ChevronLeftIcon } from "@/components/icons";
 import { SignOutButton } from "@/components/sign-out-button";
 import {
-  Checkbox,
   ChoiceButton,
   ComputedField,
   FormError,
@@ -43,10 +42,9 @@ import {
 import { forgetAccount, setProfile, useAccount } from "@/lib/auth";
 import { useNow } from "@/lib/use-now";
 import { t } from "@/lib/i18n";
+import { ConsentStep } from "./consent-step";
 
-type FormState = Omit<Patient, "hn" | "gaRecordedAt" | "consentAt"> & {
-  consent: boolean;
-};
+type FormState = Omit<Patient, "hn" | "gaRecordedAt" | "consentAt">;
 
 function initialState(existing: Patient | null, now: Date): FormState {
   const ga = existing ? currentGestationalAge(existing, now) : null;
@@ -65,7 +63,6 @@ function initialState(existing: Patient | null, now: Date): FormState {
     comorbidityOther: existing?.comorbidityOther ?? "",
     drugAllergies: existing?.drugAllergies ?? "",
     treatmentPlans: existing?.treatmentPlans ?? [],
-    consent: Boolean(existing?.consentAt),
   };
 }
 
@@ -126,10 +123,13 @@ export function RegisterForm() {
   const [form, setForm] = useState(initial);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Patients who haven't consented yet go on to the research consent page before anything is saved.
+  const [step, setStep] = useState<"form" | "consent">("form");
 
   if (!account) redirect("/login");
 
   const isEdit = account.patient !== null;
+  const needsConsent = !account.patient?.consentAt;
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -138,15 +138,32 @@ export function RegisterForm() {
   const age = dob ? ageInYears(dob, now) : null;
   const bmi = calcBmi(Number(form.prepregWeightKg), Number(form.heightCm));
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!form.consent || !account || submitting) return;
+    if (submitting) return;
+    setError("");
+    if (!needsConsent) {
+      void save();
+      return;
+    }
+    try {
+      toProfileInput(form, initial, new Date()); // show missing or wrong fields before the consent page
+    } catch (err) {
+      setError(errorMessage(err));
+      return;
+    }
+    setStep("consent");
+    window.scrollTo(0, 0);
+  }
+
+  async function save(futureResearchConsent?: boolean) {
+    if (!account || submitting) return;
     setSubmitting(true);
     setError("");
     try {
       const at = new Date();
       const input = toProfileInput(form, initial, at);
-      const me = await saveMe(input);
+      const me = await saveMe(input, futureResearchConsent);
       const saved = toPatient(me);
       setProfile(me);
       refreshLogbook(); // the test plan may follow the diagnosis date
@@ -163,6 +180,21 @@ export function RegisterForm() {
       setError(errorMessage(err));
     }
     setSubmitting(false);
+  }
+
+  if (step === "consent") {
+    return (
+      <ConsentStep
+        submitting={submitting}
+        error={error}
+        onBack={() => {
+          setError("");
+          setStep("form");
+          window.scrollTo(0, 0);
+        }}
+        onConfirm={(future) => void save(future)}
+      />
+    );
   }
 
   return (
@@ -398,21 +430,14 @@ export function RegisterForm() {
         </Section>
       </div>
 
-      <div className="mx-auto w-full max-w-[800px] px-4 pt-5 pb-[calc(24px+env(safe-area-inset-bottom))] md:flex md:items-center md:justify-between md:gap-6 md:px-8 md:pt-7 md:pb-12">
-        <Checkbox
-          checked={form.consent}
-          onChange={(e) => set("consent", e.target.checked)}
-          className="px-2"
-        >
-          {t("ยินยอมให้ทีมแพทย์ดูข้อมูลที่บันทึก")}
-        </Checkbox>
+      <div className="mx-auto w-full max-w-[800px] px-4 pt-5 pb-[calc(24px+env(safe-area-inset-bottom))] md:flex md:flex-col md:items-end md:px-8 md:pt-7 md:pb-12">
         <FormError message={error} />
         <button
           type="submit"
-          disabled={!form.consent || submitting}
-          className={`${primaryButtonClass} mt-4 md:mt-0 md:w-[320px] md:shrink-0`}
+          disabled={submitting}
+          className={`${primaryButtonClass} md:w-[320px]`}
         >
-          {isEdit ? t("บันทึกการแก้ไข") : t("บันทึกและเริ่มใช้งาน")}
+          {needsConsent ? t("ถัดไป") : t("บันทึกการแก้ไข")}
         </button>
       </div>
       {/* Registered patients sign out from "ตั้งค่า" */}

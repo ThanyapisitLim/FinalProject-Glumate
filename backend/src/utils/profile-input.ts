@@ -47,6 +47,9 @@ export function parseProfileInput(body: unknown): ProfileInput {
   if (comorbidities.includes("other") && !comorbidityOther) {
     throw new HttpError(400, "กรุณาระบุโรคร่วมอื่น ๆ");
   }
+  if (!isBlank(b.futureResearchConsent) && typeof b.futureResearchConsent !== "boolean") {
+    throw invalid("การยินยอมให้ใช้ข้อมูลเพื่อการศึกษาในอนาคต");
+  }
   return {
     firstName: text(b.firstName, "ชื่อ", 100),
     lastName: text(b.lastName, "นามสกุล", 100),
@@ -61,5 +64,6 @@ export function parseProfileInput(body: unknown): ProfileInput {
     comorbidityOther,
     drugAllergies: text(b.drugAllergies, "ประวัติการแพ้ยา", 2000),
     treatmentPlans: choices(b.treatmentPlans, TREATMENT_PLANS, "แผนการรักษา"),
+    futureResearchConsent: isBlank(b.futureResearchConsent) ? null : (b.futureResearchConsent as boolean),
   };
 }

@@ -53,6 +53,7 @@ erDiagram
         text drug_allergies
         text_arr treatment_plans "text[]"
         timestamptz consent_at "PDPA"
+        boolean future_research_consent "ใช้ข้อมูลเพื่อการศึกษาในอนาคต · null = ยังไม่ตอบ"
         timestamptz registered_at "null = ยังไม่กรอกหน้า 3"
         boolean disabled "แพทย์ปิดใช้งาน · default false"
         timestamptz created_at

@@ -108,6 +108,7 @@ export type DoctorPatient = {
   treatmentPlans: TreatmentPlan[];
   /** ISO timestamps; null = not yet */
   consentAt: string | null;
+  futureResearchConsent: boolean | null;
   lineLinkedAt: string | null;
   /** ISO timestamp; null = hasn't registered in the app yet */
   registeredAt: string | null;
@@ -182,6 +183,7 @@ function toDetail(d: ApiPatientDetail): DoctorPatient {
     drugAllergies: p.drugAllergies,
     treatmentPlans: p.treatmentPlans,
     consentAt: p.consentAt,
+    futureResearchConsent: p.futureResearchConsent,
     lineLinkedAt: p.lineLinkedAt,
     registeredAt: p.registeredAt,
     disabled: d.disabled,
