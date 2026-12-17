@@ -10,6 +10,8 @@ export const KEYS = {
   pendingLink: "glumate.pendingLink",
   /** when the meds page was last opened, for the "คำสั่งยาใหม่" dot (localStorage) */
   medsSeen: "glumate.medsSeen",
+  /** "YYYY-MM-DD" the home card last threw confetti, so it celebrates once a day (localStorage) */
+  cheered: "glumate.cheered",
 } as const;
 
 // Earlier versions kept the profile, HN, phone, demo chat and demo readings here: remove what they left behind.
@@ -87,5 +89,6 @@ export function clearDevice() {
   sessionStorage.removeItem(KEYS.pendingLogin);
   sessionStorage.removeItem(KEYS.pendingLink);
   localStorage.removeItem(KEYS.medsSeen);
+  localStorage.removeItem(KEYS.cheered);
   notifyStorageChange();
 }

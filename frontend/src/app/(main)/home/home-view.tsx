@@ -16,6 +16,7 @@ import {
   addDays,
   cx,
   formatDayLabel,
+  formatFullDate,
   formatRelative,
   formatShortDate,
   fromIsoDate,
@@ -25,6 +26,7 @@ import {
   MEALS,
   MEAL_LABEL,
   TEST_TYPE_LABEL,
+  thresholdLabel,
   type GlucoseStatus,
   type Meal,
   type TestType,
@@ -44,6 +46,8 @@ import { useNow } from "@/lib/use-now";
 import { useRequirePatient } from "@/lib/use-require-patient";
 import { useMedsSeen } from "@/lib/use-storage";
 import { t } from "@/lib/i18n";
+import { encouragement } from "@/lib/encouragement";
+import { EncouragementCard } from "./encouragement-card";
 import { NotificationBell, type NotifItem } from "./notifications";
 
 /** How far back to look for forgotten entries, and how many to list. */
@@ -96,6 +100,8 @@ export function HomeView() {
     }
   }
 
+  const cheer = encouragement(book, now);
+
   const lastDoctorMsg = chat.messages.findLast((m) => m.sender === "doctor");
   const latestRx = prescriptions[0];
   const notifications: NotifItem[] = [];
@@ -137,7 +143,13 @@ export function HomeView() {
 
   return (
     <>
-      <header className="rounded-b-[28px] bg-primary-surface pt-[calc(28px+env(safe-area-inset-top))] pb-[78px] md:rounded-b-[36px] md:pt-[calc(40px+env(safe-area-inset-top))] md:pb-[100px]">
+      {/* Taller with the encouragement card: its mascot stands in the pink, clear of the bell. */}
+      <header
+        className={cx(
+          "rounded-b-[28px] bg-primary-surface pt-[calc(28px+env(safe-area-inset-top))] md:rounded-b-[36px] md:pt-[calc(40px+env(safe-area-inset-top))]",
+          cheer ? "pb-[112px] md:pb-[156px] lg:pb-[132px]" : "pb-[78px] md:pb-[100px]",
+        )}
+      >
         <div
           className={cx(
             CONTENT_WIDTH,
@@ -149,14 +161,19 @@ export function HomeView() {
           </h1>
           <NotificationBell items={notifications} />
         </div>
+        <p className={cx(CONTENT_WIDTH, "mt-1 px-5 text-[15px] text-on-primary/75 md:px-8 md:text-[17px]")}>
+          {formatFullDate(now)}
+        </p>
       </header>
 
       <div
         className={cx(
           CONTENT_WIDTH,
-          "relative -mt-[50px] px-4 md:-mt-[68px] md:px-8",
+          "relative -mt-[50px] grid grid-cols-[minmax(0,1fr)] gap-4 px-4 md:-mt-[68px] md:gap-5 md:px-8 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] lg:items-start lg:gap-6",
         )}
       >
+        {cheer ? <EncouragementCard data={cheer} /> : null}
+
         <section
           aria-labelledby="today-title"
           className="animate-rise rounded-[22px] bg-surface p-4 shadow-card md:rounded-[24px] md:p-6"
@@ -167,6 +184,11 @@ export function HomeView() {
           >
             {t("วันนี้")}{testType ? ` · ${TEST_TYPE_LABEL[testType]}` : ""}
           </h2>
+          {testType ? (
+            <p className="mt-0.5 text-[14px] text-muted md:text-[15px]">
+              {t("เป้าหมาย {range} mg/dL", { range: thresholdLabel(book.thresholds[testType]) })}
+            </p>
+          ) : null}
 
           <ul className="mt-4 grid grid-cols-3 gap-2.5 md:mt-5 md:gap-4">
             {slots.map((s, i) => (

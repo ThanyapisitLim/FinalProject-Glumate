@@ -359,4 +359,29 @@ export const EN: Record<string, string> = {
   แผนการรักษา: "Treatment",
   รายการอาหาร: "Food",
   หมายเหตุ: "Notes",
+  // Encouragement card on home
+  "มาบันทึกค่าน้ำตาลกันนะคะ": "Let's record your sugar",
+  "วันนี้อยู่ในเกณฑ์ครบทุกมื้อ ดูแลตัวเองและลูกน้อยได้ดีมาก": "Every meal in range today. You're taking great care of yourself and your baby.",
+  กำลังใจ: "Encouragement",
+  "ทุกค่าที่บันทึกช่วยให้คุณหมอดูแลคุณและลูกน้อยได้ดีขึ้น": "Every reading helps your doctor care for you and your baby.",
+  "ช่วงนี้มีค่าต่ำกว่าเกณฑ์": "Some readings were below range",
+  "ถ้ามีอาการใจสั่น เหงื่อออก หรือหน้ามืด ให้ทำตามที่คุณหมอแนะนำ และเล่าให้คุณหมอฟังได้เลยนะคะ":
+    "If you feel shaky, sweaty or faint, follow your doctor's advice, and let your doctor know.",
+  "7 วันนี้บันทึกไป {recorded} จาก {due} มื้อ ยิ่งครบ คุณหมอยิ่งปรับการดูแลได้ตรงขึ้น":
+    "You recorded {recorded} of {due} meals in the last 7 days. The more complete, the better your doctor can tailor your care.",
+  "บันทึกต่อเนื่องอีกไม่กี่วัน จะเห็นภาพรวมน้ำตาลของคุณชัดขึ้น": "Keep recording for a few more days to see a clearer picture of your sugar.",
+  "ยอดเยี่ยมมากค่ะ!": "Excellent!",
+  "7 วันที่ผ่านมา ค่าอยู่ในเกณฑ์ {ok} จาก {n} ครั้ง คุมน้ำตาลได้ดีมาก": "{ok} of {n} readings were in range in the last 7 days. Great control!",
+  "ค่าในเกณฑ์เพิ่มจาก {prev}% เป็น {pct}% สิ่งที่ทำอยู่ได้ผล ทำต่อไปนะคะ": "In range went from {prev}% to {pct}%. What you're doing works. Keep it up!",
+  "ทำได้ดีแล้วค่ะ": "You're doing well",
+  "7 วันที่ผ่านมา ค่าอยู่ในเกณฑ์ {ok} จาก {n} ครั้ง": "{ok} of {n} readings were in range in the last 7 days.",
+  "ค่อย ๆ ปรับไปด้วยกันนะคะ": "We'll get there together",
+  "ช่วงนี้ค่าสูงกว่าเกณฑ์บ่อย ไม่ต้องกังวลมาก ทุกค่าที่บันทึกช่วยให้คุณหมอปรับการรักษาได้ตรงขึ้น":
+    "Readings have often been above range lately. Don't worry: every reading helps your doctor adjust your treatment.",
+  "มื้อ{meal}มักสูงกว่าเกณฑ์ ลองสังเกตอาหารมื้อนั้นดูนะคะ": "{meal} is often above range. Try keeping an eye on what you eat then.",
+  "กำลังใจวันนี้": "Today's cheer",
+  "มื้อที่บันทึก 7 วัน": "meals recorded, 7 days",
+  "ในเกณฑ์ 7 วัน": "in range, 7 days",
+  "บันทึกครบติดต่อกัน {n} วัน": "{n} days in a row fully recorded",
+  "เป้าหมาย {range} mg/dL": "Target {range} mg/dL",
 };
